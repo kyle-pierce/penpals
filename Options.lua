@@ -1,0 +1,295 @@
+local _, ns = ...
+local M = ns.M
+
+local ROW_HEIGHT = 24
+local LIST_WIDTH = 330
+local ICON_SIZE = 30
+local ICON_GAP = 4
+local ICONS_PER_ROW = 10
+
+local frame, nameBox, classNameText, autoAddCheck, scrollChild, emptyText
+local selectedClass
+local classButtons = {}
+local rows = {}
+
+local function MakeDraggable(f)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:SetClampedToScreen(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+end
+
+local function Label(parent, text, template)
+    local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontNormal")
+    fs:SetText(text)
+    return fs
+end
+
+local function Button(parent, text, width)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(width or 90, 22)
+    b:SetText(text)
+    return b
+end
+
+---------------------------------------------------------------------------
+-- Class picker
+---------------------------------------------------------------------------
+
+local function UpdateClassButtons()
+    for _, b in ipairs(classButtons) do
+        local isSelected = b.token == selectedClass
+        b.selected:SetShown(isSelected)
+        -- Dim the others only once a choice exists, so the full set reads clearly at first.
+        b.icon:SetDesaturated(selectedClass ~= nil and not isSelected)
+        b.icon:SetAlpha((selectedClass == nil or isSelected) and 1 or 0.5)
+    end
+    if selectedClass then
+        classNameText:SetText(M.Colorize(M.ClassName(selectedClass) or selectedClass, selectedClass))
+    else
+        classNameText:SetText(GRAY_FONT_COLOR:WrapTextInColorCode("Choose a class"))
+    end
+end
+
+local function SetSelectedClass(token)
+    selectedClass = token
+    if frame then UpdateClassButtons() end
+end
+
+local function CreateClassPicker(anchor)
+    for i, c in ipairs(M.GetClasses()) do
+        local b = CreateFrame("Button", nil, frame)
+        b:SetSize(ICON_SIZE, ICON_SIZE)
+        local col, line = (i - 1) % ICONS_PER_ROW, math.floor((i - 1) / ICONS_PER_ROW)
+        b:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", col * (ICON_SIZE + ICON_GAP), -6 - line * (ICON_SIZE + ICON_GAP))
+        b.token = c.token
+
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetAllPoints()
+        M.SetClassIcon(b.icon, c.token)
+
+        b.selected = b:CreateTexture(nil, "OVERLAY")
+        b.selected:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+        b.selected:SetBlendMode("ADD")
+        b.selected:SetPoint("TOPLEFT", -4, 4)
+        b.selected:SetPoint("BOTTOMRIGHT", 4, -4)
+        b.selected:Hide()
+
+        b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+        b:SetScript("OnClick", function() SetSelectedClass(c.token) end)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(M.Colorize(c.name, c.token))
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", GameTooltip_Hide)
+
+        classButtons[i] = b
+    end
+
+    local lines = math.ceil(#classButtons / ICONS_PER_ROW)
+    return lines * (ICON_SIZE + ICON_GAP) + 6
+end
+
+---------------------------------------------------------------------------
+-- Editor
+---------------------------------------------------------------------------
+
+local function LoadIntoEditor(name, token)
+    nameBox:SetText(name or "")
+    SetSelectedClass(token)
+end
+
+local function SaveFromEditor()
+    local name = M.NormalizeName(nameBox:GetText())
+    if not name then
+        M.Print("Enter a character name first.")
+        return
+    end
+    if not selectedClass then
+        M.Print("Choose a class for " .. name .. ".")
+        return
+    end
+    M.SetContact(name, selectedClass)
+    LoadIntoEditor(nil, nil)
+    nameBox:ClearFocus()
+end
+
+local function UseTarget()
+    if not UnitIsPlayer("target") then
+        M.Print("Target a player first.")
+        return
+    end
+    local _, token = UnitClass("target")
+    LoadIntoEditor(M.UnitFullName("target"), token)
+end
+
+---------------------------------------------------------------------------
+-- List
+---------------------------------------------------------------------------
+
+local function GetRow(i)
+    local row = rows[i]
+    if row then return row end
+
+    row = CreateFrame("Button", nil, scrollChild)
+    row:SetSize(LIST_WIDTH, ROW_HEIGHT)
+    row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
+    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(18, 18)
+    row.icon:SetPoint("LEFT", 4, 0)
+
+    row.nameText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.nameText:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+    row.nameText:SetPoint("RIGHT", -76, 0)
+    row.nameText:SetJustifyH("LEFT")
+
+    row.remove = Button(row, "Remove", 66)
+    row.remove:SetHeight(18)
+    row.remove:SetPoint("RIGHT", -2, 0)
+    row.remove:SetScript("OnClick", function() M.RemoveContact(row.contactName) end)
+
+    row:SetScript("OnClick", function() LoadIntoEditor(row.contactName, row.class) end)
+    row:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(M.Colorize(self.contactName, self.class))
+        if self.class then GameTooltip:AddLine(M.ClassName(self.class), 1, 1, 1) end
+        GameTooltip:AddLine("Click to edit.", 0.7, 0.7, 0.7)
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", GameTooltip_Hide)
+
+    rows[i] = row
+    return row
+end
+
+local function RefreshList()
+    if not frame then return end
+    local list = M.GetContacts(false)
+    for i, c in ipairs(list) do
+        local row = GetRow(i)
+        row.contactName, row.class = c.name, c.class
+        if c.class then
+            M.SetClassIcon(row.icon, c.class)
+            row.icon:Show()
+        else
+            row.icon:Hide()
+        end
+        row.nameText:SetText(M.Colorize(c.name, c.class))
+        row:Show()
+    end
+    for i = #list + 1, #rows do rows[i]:Hide() end
+    scrollChild:SetHeight(math.max(1, #list * ROW_HEIGHT))
+    emptyText:SetShown(#list == 0)
+end
+
+M.OnChange(RefreshList)
+
+---------------------------------------------------------------------------
+-- Main window
+---------------------------------------------------------------------------
+
+local function CreateOptions()
+    frame = CreateFrame("Frame", "PenpalsOptionsFrame", UIParent, "BasicFrameTemplateWithInset")
+    frame:SetSize(400, 520)
+    frame:SetPoint("CENTER")
+    frame:SetFrameStrata("HIGH")
+    MakeDraggable(frame)
+    frame:Hide()
+    tinsert(UISpecialFrames, "PenpalsOptionsFrame")
+    if frame.TitleText then frame.TitleText:SetText("Penpals") end
+
+    -- Name
+    local nameLabel = Label(frame, "Character name (first and surname)")
+    nameLabel:SetPoint("TOPLEFT", 16, -34)
+
+    nameBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+    nameBox:SetSize(200, 22)
+    nameBox:SetPoint("TOPLEFT", nameLabel, "BOTTOMLEFT", 6, -4)
+    nameBox:SetAutoFocus(false)
+    nameBox:SetScript("OnEnterPressed", SaveFromEditor)
+    nameBox:SetScript("OnEscapePressed", nameBox.ClearFocus)
+
+    local target = Button(frame, "Use target", 100)
+    target:SetPoint("LEFT", nameBox, "RIGHT", 10, 0)
+    target:SetScript("OnClick", UseTarget)
+
+    -- Class
+    local classLabel = Label(frame, "Class:")
+    classLabel:SetPoint("TOPLEFT", nameLabel, "BOTTOMLEFT", 0, -38)
+
+    classNameText = Label(frame, "", "GameFontHighlight")
+    classNameText:SetPoint("LEFT", classLabel, "RIGHT", 6, 0)
+
+    local pickerHeight = CreateClassPicker(classLabel)
+
+    local saveY = -(34 + 18 + 38 + pickerHeight + 22)
+    local save = Button(frame, "Save", 90)
+    save:SetPoint("TOPRIGHT", -16, saveY)
+    save:SetScript("OnClick", SaveFromEditor)
+
+    local clear = Button(frame, "Clear", 70)
+    clear:SetPoint("RIGHT", save, "LEFT", -6, 0)
+    clear:SetScript("OnClick", function() LoadIntoEditor(nil, nil) end)
+
+    -- Settings
+    autoAddCheck = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+    autoAddCheck:SetSize(24, 24)
+    autoAddCheck:SetPoint("TOPLEFT", 12, saveY - 32)
+    local checkLabel = autoAddCheck.Text or Label(autoAddCheck, "", "GameFontHighlight")
+    checkLabel:ClearAllPoints()
+    checkLabel:SetPoint("LEFT", autoAddCheck, "RIGHT", 2, 0)
+    checkLabel:SetText("Add characters I log in on automatically")
+    autoAddCheck:SetScript("OnClick", function(self) M.db.autoAddSelf = self:GetChecked() end)
+
+    -- List
+    local listLabel = Label(frame, "Saved recipients")
+    listLabel:SetPoint("TOPLEFT", autoAddCheck, "BOTTOMLEFT", 4, -10)
+
+    local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", listLabel, "BOTTOMLEFT", -4, -6)
+    scroll:SetPoint("BOTTOMRIGHT", -34, 14)
+
+    scrollChild = CreateFrame("Frame", nil, scroll)
+    scrollChild:SetSize(LIST_WIDTH, 1)
+    scroll:SetScrollChild(scrollChild)
+
+    emptyText = Label(frame, "No one saved yet. Add a name above.", "GameFontDisable")
+    emptyText:SetPoint("TOP", scroll, "TOP", 0, -20)
+
+    UpdateClassButtons()
+end
+
+function M.OpenOptions(prefillName)
+    if not frame then CreateOptions() end
+    autoAddCheck:SetChecked(M.db.autoAddSelf)
+    if prefillName then
+        local existing = M.GetContact(prefillName)
+        LoadIntoEditor(prefillName, existing and existing.class)
+    end
+    RefreshList()
+    frame:Show()
+    frame:Raise()
+end
+
+---------------------------------------------------------------------------
+-- Entry in the game's AddOns settings
+---------------------------------------------------------------------------
+
+if Settings and Settings.RegisterCanvasLayoutCategory then
+    local panel = CreateFrame("Frame")
+    local title = Label(panel, "Penpals", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 16, -16)
+    local desc = Label(panel, "Manage saved mail recipients. You can also type /penpals.", "GameFontHighlight")
+    desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
+    local open = Button(panel, "Open Penpals", 140)
+    open:SetPoint("TOPLEFT", desc, "BOTTOMLEFT", 0, -12)
+    open:SetScript("OnClick", function() M.OpenOptions() end)
+
+    local category = Settings.RegisterCanvasLayoutCategory(panel, "Penpals")
+    Settings.RegisterAddOnCategory(category)
+end

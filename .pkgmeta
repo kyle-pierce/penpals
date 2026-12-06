@@ -1,0 +1,10 @@
+package-as: Penpals
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - assets
+  - curseforge
+  - README.md

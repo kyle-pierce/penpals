@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: Penpals
+## Notes: A quick recipient list for the mailbox, with names colored by class.
+## Version: @project-version@
+## SavedVariables: PenpalsDB
+## IconTexture: Interface\Icons\INV_Letter_15
+
+Core.lua
+MailButton.lua
+Options.lua

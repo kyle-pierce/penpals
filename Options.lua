@@ -49,7 +49,7 @@ local function UpdateClassButtons()
     if selectedClass then
         classNameText:SetText(M.Colorize(M.ClassName(selectedClass) or selectedClass, selectedClass))
     else
-        classNameText:SetText(GRAY_FONT_COLOR:WrapTextInColorCode("Choose a class"))
+        classNameText:SetText("|cff808080Choose a class|r")
     end
 end
 
@@ -264,17 +264,36 @@ local function CreateOptions()
     UpdateClassButtons()
 end
 
-function M.OpenOptions(prefillName)
+local openedBesideMail = false
+
+-- besideMail: open next to the mailbox and close with it, ready to type a new name.
+function M.OpenOptions(prefillName, besideMail)
     if not frame then CreateOptions() end
     autoAddCheck:SetChecked(M.db.autoAddSelf)
     if prefillName then
         local existing = M.GetContact(prefillName)
         LoadIntoEditor(prefillName, existing and existing.class)
+    elseif besideMail then
+        LoadIntoEditor(nil, nil)
     end
     RefreshList()
+
+    openedBesideMail = besideMail and MailFrame and MailFrame:IsShown() or false
+    if openedBesideMail then
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 8, 0)
+    end
     frame:Show()
     frame:Raise()
+    if besideMail then nameBox:SetFocus() end
 end
+
+local mailEvents = CreateFrame("Frame")
+mailEvents:RegisterEvent("MAIL_CLOSED")
+mailEvents:SetScript("OnEvent", function()
+    if frame and openedBesideMail then frame:Hide() end
+    openedBesideMail = false
+end)
 
 ---------------------------------------------------------------------------
 -- Entry in the game's AddOns settings

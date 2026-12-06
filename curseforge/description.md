@@ -9,7 +9,7 @@ Penpals adds a small arrow next to the mailbox **To:** box. Click it and pick a 
 - **One-click recipients.** Pick a saved name from the list next to **To:** and you're ready to type a subject.
 - **Class colors and icons.** Choose a class by clicking its icon, and the name shows in that class's color everywhere.
 - **Your characters add themselves.** Every character you log in on joins the list automatically (you can turn this off).
-- **Save as you go.** Typed a name that isn't saved? The same menu offers to save it.
+- **Add as you go.** Pick **+ New Pen Pal** at the top of the list to add someone without leaving the mailbox.
 - **Use target.** Target a player and Penpals fills in their name and class for you.
 - **Full Forever names.** Works with first names and surnames.
 

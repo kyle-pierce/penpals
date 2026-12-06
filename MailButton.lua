@@ -13,23 +13,19 @@ end
 local function BuildMenu(_, root)
     root:CreateTitle("Send to")
 
-    local list = M.GetContacts(true)
-    if #list == 0 then
-        root:CreateButton(GRAY_FONT_COLOR:WrapTextInColorCode("No saved recipients yet"), function() end)
-    else
-        if #list > 20 and root.SetScrollMode then root:SetScrollMode(20 * 20) end
-        for _, c in ipairs(list) do
-            local name = c.name
-            root:CreateButton(M.Colorize(name, c.class), function() FillRecipient(name) end)
-        end
-    end
-
-    root:CreateDivider()
+    -- An unsaved name already typed in To: is carried into the new pen pal form.
     local typed = M.NormalizeName(SendMailNameEditBox:GetText())
-    if typed and not M.HasContact(typed) then
-        root:CreateButton("Save \"" .. typed .. "\" to list...", function() M.OpenOptions(typed) end)
+    local prefill = typed and not M.HasContact(typed) and typed or nil
+    root:CreateButton("|cff40d040+|r New Pen Pal", function()
+        M.OpenOptions(prefill, true)
+    end)
+
+    local list = M.GetContacts(true)
+    if #list > 20 and root.SetScrollMode then root:SetScrollMode(21 * 20) end
+    for _, c in ipairs(list) do
+        local name = c.name
+        root:CreateButton(M.Colorize(name, c.class), function() FillRecipient(name) end)
     end
-    root:CreateButton("Edit list...", function() M.OpenOptions() end)
 end
 
 function ns.SetupMailButton()
@@ -48,7 +44,7 @@ function ns.SetupMailButton()
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Penpals")
-        GameTooltip:AddLine("Pick a saved recipient.", 1, 1, 1)
+        GameTooltip:AddLine("Pick a pen pal, or add a new one.", 1, 1, 1)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", GameTooltip_Hide)

@@ -1,5 +1,10 @@
 # Penpals
 
+## Unreleased
+
+- "+ New Pen Pal" at the top of the mailbox list opens the Penpals window beside the mailbox, with any unsaved name from **To:** filled in.
+- The window opened this way closes with the mailbox.
+
 ## v1.0.0
 
 - First release for World of Warcraft: Forever.

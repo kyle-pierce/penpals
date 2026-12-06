@@ -117,7 +117,7 @@ local function DetectClass()
     local token, source = M.FindClass(name)
     SetSelectedClass(token)
     if token then
-        foundText:SetText("Class found from " .. source .. ".")
+        foundText:SetText(source)
     elseif name then
         foundText:SetText("|cff808080Not found nearby. Pick a class or leave it; it fills in when Penpals sees them.|r")
     else

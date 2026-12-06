@@ -182,12 +182,13 @@ local function ScanUnit(found, unit, source)
 end
 
 local function ScanUnits(found)
-    ScanUnit(found, "player", "your current character")
-    ScanUnit(found, "target", "your target")
-    ScanUnit(found, "mouseover", "your mouse-over")
+    ScanUnit(found, "player", "You")
+    ScanUnit(found, "target", "Target")
+    ScanUnit(found, "mouseover", "Mouse-over")
     local n = GetNumGroupMembers and GetNumGroupMembers() or 0
-    local prefix = IsInRaid and IsInRaid() and "raid" or "party"
-    for i = 1, n do ScanUnit(found, prefix .. i, "your group") end
+    local inRaid = IsInRaid and IsInRaid()
+    local prefix, label = inRaid and "raid" or "party", inRaid and "Raid member" or "Party member"
+    for i = 1, n do ScanUnit(found, prefix .. i, label) end
 end
 
 local function ScanGuild(found)
@@ -195,7 +196,7 @@ local function ScanGuild(found)
     if GetNumGuildMembers and GetGuildRosterInfo then
         for i = 1, GetNumGuildMembers() do
             local name, _, _, _, _, _, _, _, _, _, token = GetGuildRosterInfo(i)
-            Report(found, name, token, "your guild")
+            Report(found, name, token, "Guildmate")
         end
     end
     -- The roster above can skip offline members; the guild club list includes them.
@@ -203,7 +204,7 @@ local function ScanGuild(found)
         local clubId = C_Club.GetGuildClubId()
         for _, memberId in ipairs(clubId and C_Club.GetClubMembers(clubId) or {}) do
             local info = C_Club.GetMemberInfo(clubId, memberId)
-            if info then Report(found, info.name, TokenFromClassID(info.classID), "your guild") end
+            if info then Report(found, info.name, TokenFromClassID(info.classID), "Guildmate") end
         end
     end
 end
@@ -212,7 +213,7 @@ local function ScanFriends(found)
     if C_FriendList and C_FriendList.GetNumFriends and C_FriendList.GetFriendInfoByIndex then
         for i = 1, C_FriendList.GetNumFriends() do
             local info = C_FriendList.GetFriendInfoByIndex(i)
-            if info then Report(found, info.name, TokenFromLocalized(info.className), "your friends list") end
+            if info then Report(found, info.name, TokenFromLocalized(info.className), "Friend") end
         end
     end
     if BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendAccountInfo then
@@ -220,21 +221,23 @@ local function ScanFriends(found)
             local account = C_BattleNet.GetFriendAccountInfo(i)
             local game = account and account.gameAccountInfo
             if game and game.isOnline and game.characterName then
-                Report(found, game.characterName, TokenFromLocalized(game.className), "your Battle.net friends")
+                Report(found, game.characterName, TokenFromLocalized(game.className), "Battle.net friend")
             end
         end
     end
 end
 
 local function CollectKnown()
+    -- First label wins, so lasting relationships beat "Target"/"Mouse-over".
     local found = {}
-    ScanUnits(found)
+    ScanUnit(found, "player", "You")
     ScanGuild(found)
     ScanFriends(found)
+    ScanUnits(found)
     return found
 end
 
--- Returns class token and a short "where" label, or nil when nobody by that name is known.
+-- Returns class token and how you know them ("Guildmate", "Friend", ...), or nil when nobody by that name is known.
 function M.FindClass(name)
     name = M.NormalizeName(name)
     if not name then return nil end
@@ -313,9 +316,9 @@ events:SetScript("OnEvent", function(_, event, arg1)
     elseif not M.db then
         return
     elseif event == "PLAYER_TARGET_CHANGED" then
-        M.LearnClasses(function(found) ScanUnit(found, "target", "your target") end)
+        M.LearnClasses(function(found) ScanUnit(found, "target", "Target") end)
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
-        M.LearnClasses(function(found) ScanUnit(found, "mouseover", "your mouse-over") end)
+        M.LearnClasses(function(found) ScanUnit(found, "mouseover", "Mouse-over") end)
     elseif event == "GROUP_ROSTER_UPDATE" then
         M.LearnClasses(ScanUnits)
     elseif event == "GUILD_ROSTER_UPDATE" then

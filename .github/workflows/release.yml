@@ -1,7 +1,7 @@
 name: Package and release
 
 # Push an annotated tag such as v1.0.1 to build the zip, make a GitHub release
-# and (once CF_API_KEY and X-Curse-Project-ID are set) upload to CurseForge.
+# and (once CF_API_TOKEN and X-Curse-Project-ID are set) upload to CurseForge.
 on:
   push:
     tags:
@@ -14,7 +14,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Clone project

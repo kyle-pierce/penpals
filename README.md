@@ -35,7 +35,7 @@ Releases are built by the [BigWigs packager](https://github.com/BigWigsMods/pack
 
 The workflow builds the zip and creates a GitHub release. It also uploads to CurseForge once:
 
-- the repository has a secret named `CF_API_KEY` (Settings → Secrets and variables → Actions), and
+- the repository has a secret named `CF_API_TOKEN` (Settings → Secrets and variables → Actions), and
 - `Penpals.toc` has a `## X-Curse-Project-ID: <id>` line (the id is in the "About Project" box on
   the CurseForge project page).
 

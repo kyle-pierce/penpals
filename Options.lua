@@ -119,7 +119,7 @@ local function DetectClass()
     if token then
         foundText:SetText(source)
     elseif name then
-        foundText:SetText("|cff808080Not found nearby. Pick a class or leave it; it fills in when Penpals sees them.|r")
+        foundText:SetText("|cff808080Not found nearby. Pick a class, or it fills in later.|r")
     else
         foundText:SetText("")
     end
@@ -214,7 +214,7 @@ M.OnChange(RefreshList)
 
 local function CreateOptions()
     frame = CreateFrame("Frame", "PenpalsOptionsFrame", UIParent, "BasicFrameTemplateWithInset")
-    frame:SetSize(400, 548)
+    frame:SetSize(400, 534)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("HIGH")
     MakeDraggable(frame)
@@ -251,9 +251,9 @@ local function CreateOptions()
     foundText:SetPoint("TOPLEFT", classLabel, "BOTTOMLEFT", 0, -(pickerHeight + 4))
     foundText:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
     foundText:SetJustifyH("LEFT")
-    foundText:SetWordWrap(true)
+    foundText:SetWordWrap(false)
 
-    local saveY = -(34 + 18 + 38 + pickerHeight + 22 + 28)
+    local saveY = -(34 + 18 + 38 + pickerHeight + 34)
     local save = Button(frame, "Save", 90)
     save:SetPoint("TOPRIGHT", -16, saveY)
     save:SetScript("OnClick", SaveFromEditor)

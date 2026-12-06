@@ -16,9 +16,10 @@ local function BuildMenu(_, root)
     -- An unsaved name already typed in To: is carried into the new pen pal form.
     local typed = M.NormalizeName(SendMailNameEditBox:GetText())
     local prefill = typed and not M.HasContact(typed) and typed or nil
-    root:CreateButton("|cff40d040+|r New Pen Pal", function()
+    root:CreateButton("|TInterface\\Buttons\\UI-PlusButton-Up:14:14:0:0|t |cffffd100Add pen pal...|r", function()
         M.OpenOptions(prefill, true)
     end)
+    root:CreateDivider()
 
     local list = M.GetContacts(true)
     if #list > 20 and root.SetScrollMode then root:SetScrollMode(21 * 20) end

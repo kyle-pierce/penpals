@@ -14,7 +14,7 @@ then shows as `@project-version@` because only release zips have it filled in.
 ## Use
 
 - At a mailbox, click the arrow next to **To:** and pick a name.
-- **+ New Pen Pal** at the top of that list opens the Penpals window beside the mailbox. If you've
+- **Add pen pal...** at the top of that list opens the Penpals window beside the mailbox. If you've
   already typed a name in **To:** that isn't saved, it's filled in for you.
 - `/penpals` (or Options → AddOns → Penpals) opens the list: type a full name (first name and
   surname, e.g. `Stuper Bonkbolt`) and **Save**. **Use target** fills in the name and class of the

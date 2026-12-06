@@ -3,6 +3,11 @@
 A World of Warcraft: Forever addon. It adds a saved list of mail recipients (your own characters
 and your friends') next to the mailbox **To:** box, with each name in its class color.
 
+<p>
+  <img src="assets/screenshots/mailbox-menu.png" alt="Pen pal list next to the mailbox To: box" height="320">
+  <img src="assets/screenshots/penpals-window.webp" alt="Penpals window beside the mailbox" height="320">
+</p>
+
 ## Install
 
 Download the latest zip from [Releases](../../releases) (or CurseForge, once published) and copy the
@@ -39,5 +44,5 @@ The workflow builds the zip and creates a GitHub release. It also uploads to Cur
 - `Penpals.toc` has a `## X-Curse-Project-ID: <id>` line (the id is in the "About Project" box on
   the CurseForge project page).
 
-The CurseForge project description lives in `curseforge/description.md` and the logo in `assets/`.
+The CurseForge project description lives in `curseforge/description.md`, and the logo and screenshots in `assets/`.
 These aren't uploaded automatically; paste or upload them on the CurseForge project page.

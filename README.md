@@ -25,20 +25,6 @@ then shows as `@project-version@` because only release zips have it filled in.
   never changed.
 - Characters you log in on are added automatically (you can turn this off).
 
-## Sharing the list across accounts (not tested)
-
-WoW saves addon data separately for each account folder (`WTF/Account/<ACCOUNT>/SavedVariables`),
-and addons can't read or write files themselves. To share one list, quit WoW, back up both folders,
-delete the second account's `SavedVariables` folder and replace it with a link to the first's:
-
-- Windows (Command Prompt run as administrator):
-  `mklink /D "C:\...\_forever_\WTF\Account\ACCOUNT2\SavedVariables" "C:\...\_forever_\WTF\Account\ACCOUNT1\SavedVariables"`
-- macOS: `ln -s ".../_forever_/WTF/Account/ACCOUNT1/SavedVariables" ".../_forever_/WTF/Account/ACCOUNT2/SavedVariables"`
-
-This shares **every** addon's account-wide settings, not just Penpals'. Link the folder, not the
-single `Penpals.lua` file: WoW replaces that file when it saves, which can break a link to the file.
-If both accounts are logged in at the same time, whichever logs out last overwrites the other's changes.
-
 ## Releasing
 
 Releases are built by the [BigWigs packager](https://github.com/BigWigsMods/packager) in

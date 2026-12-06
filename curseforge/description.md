@@ -18,10 +18,6 @@ Penpals adds a small arrow next to the mailbox **To:** box. Click it and pick a 
 - At a mailbox, click the arrow next to **To:**.
 - Type `/penpals`, or open Options → AddOns → Penpals, to add, edit or remove names.
 
-## Sharing the list between accounts
-
-WoW keeps addon settings separately for each account on your computer. To share one list across accounts, link the second account's `SavedVariables` folder to the first's (back up first, and don't play both accounts at once). Instructions are on the project's GitHub page.
-
 ## Feedback
 
 Found a bug or have an idea? Open an issue on GitHub.

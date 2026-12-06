@@ -10,9 +10,9 @@
 
   <!-- book -->
   <rect x="92" y="64" width="204" height="272" rx="18" fill="#8c3b24"/>
-  <rect x="92" y="64" width="34" height="272" rx="14" fill="#6e2c19"/>
 
-  <!-- contact glyph -->
-  <circle cx="211" cy="166" r="30" fill="#e2bd72"/>
-  <path d="M155 262 Q155 210 211 210 Q267 210 267 262 Z" fill="#e2bd72"/>
+  <!-- sealed envelope, centered on the cover -->
+  <rect x="129" y="156" width="130" height="88" rx="10" fill="#e2bd72"/>
+  <path d="M133 162 L194 208 L255 162" fill="none" stroke="#8c3b24" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="194" cy="208" r="15" fill="#b3261e"/>
 </svg>

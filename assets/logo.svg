@@ -1,37 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
-  <defs>
-    <radialGradient id="bg" cx="50%" cy="38%" r="70%">
-      <stop offset="0" stop-color="#3a2f25"/>
-      <stop offset="1" stop-color="#16110d"/>
-    </radialGradient>
-    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f3e3bf"/>
-      <stop offset="1" stop-color="#d9c08e"/>
-    </linearGradient>
-    <linearGradient id="flap" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#e8d3a3"/>
-      <stop offset="1" stop-color="#cdb07a"/>
-    </linearGradient>
-  </defs>
-  <rect width="400" height="400" rx="56" fill="url(#bg)"/>
-  <rect x="10" y="10" width="380" height="380" rx="48" fill="none" stroke="#c9a45c" stroke-width="6" opacity="0.85"/>
+  <rect width="400" height="400" rx="56" fill="#1f1812"/>
+  <rect x="12" y="12" width="376" height="376" rx="46" fill="none" stroke="#c9a45c" stroke-width="6"/>
 
-  <!-- address card with class-colored names, peeking out of the envelope -->
-  <g transform="rotate(-4 200 150)">
-    <rect x="98" y="62" width="204" height="170" rx="10" fill="#fbf4e2" stroke="#b89a62" stroke-width="3"/>
-    <rect x="122" y="88"  width="150" height="18" rx="9" fill="#FF7C0A"/>
-    <rect x="122" y="120" width="118" height="18" rx="9" fill="#3FC7EB"/>
-    <rect x="122" y="152" width="138" height="18" rx="9" fill="#F48CBA"/>
-    <rect x="122" y="184" width="104" height="18" rx="9" fill="#AAD372"/>
-  </g>
+  <!-- index tabs in class colors -->
+  <rect x="270" y="92"  width="50" height="40" rx="10" fill="#FF7C0A"/>
+  <rect x="270" y="146" width="50" height="40" rx="10" fill="#3FC7EB"/>
+  <rect x="270" y="200" width="50" height="40" rx="10" fill="#F48CBA"/>
+  <rect x="270" y="254" width="50" height="40" rx="10" fill="#AAD372"/>
 
-  <!-- envelope body -->
-  <path d="M62 170 L200 262 L338 170 L338 322 Q338 334 326 334 L74 334 Q62 334 62 322 Z" fill="url(#paper)" stroke="#8a6a3a" stroke-width="5" stroke-linejoin="round"/>
-  <path d="M62 330 L170 248 M338 330 L230 248" stroke="#a88650" stroke-width="4" fill="none" stroke-linecap="round"/>
-  <path d="M62 170 L200 262 L338 170" fill="url(#flap)" stroke="#8a6a3a" stroke-width="5" stroke-linejoin="round"/>
+  <!-- book -->
+  <rect x="92" y="64" width="204" height="272" rx="18" fill="#8c3b24"/>
+  <rect x="92" y="64" width="34" height="272" rx="14" fill="#6e2c19"/>
 
-  <!-- wax seal -->
-  <circle cx="200" cy="262" r="30" fill="#9e1f1f" stroke="#6b1010" stroke-width="4"/>
-  <circle cx="200" cy="262" r="19" fill="none" stroke="#d0574f" stroke-width="3"/>
-  <path d="M193 274 L193 250 L204 250 Q213 250 213 258.5 Q213 267 204 267 L193 267" fill="none" stroke="#f0b0a0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- contact glyph -->
+  <circle cx="211" cy="166" r="30" fill="#e2bd72"/>
+  <path d="M155 262 Q155 210 211 210 Q267 210 267 262 Z" fill="#e2bd72"/>
 </svg>

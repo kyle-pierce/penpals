@@ -147,6 +147,125 @@ function M.GetContacts(excludeCurrent)
 end
 
 ---------------------------------------------------------------------------
+-- Class detection (only from characters the client already knows about)
+---------------------------------------------------------------------------
+
+local function TokenFromLocalized(localized)
+    if not localized or localized == "" then return nil end
+    for _, list in ipairs({ LOCALIZED_CLASS_NAMES_MALE or {}, LOCALIZED_CLASS_NAMES_FEMALE or {} }) do
+        for token, name in pairs(list) do
+            if name == localized then return token end
+        end
+    end
+    return nil
+end
+
+local function TokenFromClassID(classID)
+    if not classID then return nil end
+    local _, token = GetClassInfo(classID)
+    return token
+end
+
+-- Roster names may come as "First Surname" or "First-Surname"; both match the same key.
+local function Report(found, name, token, source)
+    if type(name) ~= "string" or name == "" or not token then return end
+    for _, key in ipairs({ KeyFor(name), KeyFor((name:gsub("%-", " "))) }) do
+        if not found[key] then found[key] = { class = token, source = source } end
+    end
+end
+
+local function ScanUnit(found, unit, source)
+    if UnitExists(unit) and UnitIsPlayer(unit) then
+        local _, token = UnitClass(unit)
+        Report(found, M.UnitFullName(unit), token, source)
+    end
+end
+
+local function ScanUnits(found)
+    ScanUnit(found, "player", "your current character")
+    ScanUnit(found, "target", "your target")
+    ScanUnit(found, "mouseover", "your mouse-over")
+    local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+    local prefix = IsInRaid and IsInRaid() and "raid" or "party"
+    for i = 1, n do ScanUnit(found, prefix .. i, "your group") end
+end
+
+local function ScanGuild(found)
+    if not (IsInGuild and IsInGuild()) then return end
+    if GetNumGuildMembers and GetGuildRosterInfo then
+        for i = 1, GetNumGuildMembers() do
+            local name, _, _, _, _, _, _, _, _, _, token = GetGuildRosterInfo(i)
+            Report(found, name, token, "your guild")
+        end
+    end
+    -- The roster above can skip offline members; the guild club list includes them.
+    if C_Club and C_Club.GetGuildClubId and C_Club.GetClubMembers and C_Club.GetMemberInfo then
+        local clubId = C_Club.GetGuildClubId()
+        for _, memberId in ipairs(clubId and C_Club.GetClubMembers(clubId) or {}) do
+            local info = C_Club.GetMemberInfo(clubId, memberId)
+            if info then Report(found, info.name, TokenFromClassID(info.classID), "your guild") end
+        end
+    end
+end
+
+local function ScanFriends(found)
+    if C_FriendList and C_FriendList.GetNumFriends and C_FriendList.GetFriendInfoByIndex then
+        for i = 1, C_FriendList.GetNumFriends() do
+            local info = C_FriendList.GetFriendInfoByIndex(i)
+            if info then Report(found, info.name, TokenFromLocalized(info.className), "your friends list") end
+        end
+    end
+    if BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendAccountInfo then
+        for i = 1, BNGetNumFriends() do
+            local account = C_BattleNet.GetFriendAccountInfo(i)
+            local game = account and account.gameAccountInfo
+            if game and game.isOnline and game.characterName then
+                Report(found, game.characterName, TokenFromLocalized(game.className), "your Battle.net friends")
+            end
+        end
+    end
+end
+
+local function CollectKnown()
+    local found = {}
+    ScanUnits(found)
+    ScanGuild(found)
+    ScanFriends(found)
+    return found
+end
+
+-- Returns class token and a short "where" label, or nil when nobody by that name is known.
+function M.FindClass(name)
+    name = M.NormalizeName(name)
+    if not name then return nil end
+    local hit = CollectKnown()[KeyFor(name)]
+    if hit then return hit.class, hit.source end
+    return nil
+end
+
+-- Fills in (and saves) the class of pen pals saved without one. Never replaces a class.
+-- scan: optional function(found) to check one source instead of everything.
+function M.LearnClasses(scan)
+    if not M.db then return end
+    local missing = false
+    for _, info in pairs(M.db.contacts) do
+        if not info.class then missing = true break end
+    end
+    if not missing then return end
+
+    local found, learned = {}, false
+    if scan then scan(found) else found = CollectKnown() end
+    for key, info in pairs(M.db.contacts) do
+        local hit = not info.class and found[key]
+        if hit then
+            info.class = hit.class
+            learned = true
+        end
+    end
+    if learned then Changed() end
+end
+
+---------------------------------------------------------------------------
 -- Startup
 ---------------------------------------------------------------------------
 
@@ -172,17 +291,37 @@ local function AddCurrentCharacter()
     end
 end
 
+local LEARN_EVENTS = {
+    "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "GROUP_ROSTER_UPDATE",
+    "GUILD_ROSTER_UPDATE", "FRIENDLIST_UPDATE", "BN_FRIEND_INFO_CHANGED",
+}
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("MAIL_SHOW")
+for _, e in ipairs(LEARN_EVENTS) do pcall(events.RegisterEvent, events, e) end
 events:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
         InitDB()
     elseif event == "PLAYER_LOGIN" then
         AddCurrentCharacter()
+        M.LearnClasses()
     elseif event == "MAIL_SHOW" then
         if ns.SetupMailButton then ns.SetupMailButton() end
+        M.LearnClasses()
+    elseif not M.db then
+        return
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        M.LearnClasses(function(found) ScanUnit(found, "target", "your target") end)
+    elseif event == "UPDATE_MOUSEOVER_UNIT" then
+        M.LearnClasses(function(found) ScanUnit(found, "mouseover", "your mouse-over") end)
+    elseif event == "GROUP_ROSTER_UPDATE" then
+        M.LearnClasses(ScanUnits)
+    elseif event == "GUILD_ROSTER_UPDATE" then
+        M.LearnClasses(ScanGuild)
+    else
+        M.LearnClasses(ScanFriends)
     end
 end)
 

@@ -7,8 +7,9 @@ local ICON_SIZE = 30
 local ICON_GAP = 4
 local ICONS_PER_ROW = 10
 
-local frame, nameBox, classNameText, autoAddCheck, scrollChild, emptyText
+local frame, nameBox, classNameText, foundText, autoAddCheck, scrollChild, emptyText
 local selectedClass
+local pickedByHand = false -- a class chosen by clicking is never replaced by detection
 local classButtons = {}
 local rows = {}
 
@@ -49,7 +50,7 @@ local function UpdateClassButtons()
     if selectedClass then
         classNameText:SetText(M.Colorize(M.ClassName(selectedClass) or selectedClass, selectedClass))
     else
-        classNameText:SetText("|cff808080Choose a class|r")
+        classNameText:SetText("|cff808080Not set|r")
     end
 end
 
@@ -78,7 +79,13 @@ local function CreateClassPicker(anchor)
         b.selected:Hide()
 
         b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-        b:SetScript("OnClick", function() SetSelectedClass(c.token) end)
+        b:SetScript("OnClick", function()
+            -- Clicking the chosen class again clears it, since the class is optional.
+            local token = selectedClass ~= c.token and c.token or nil
+            pickedByHand = token ~= nil
+            foundText:SetText("")
+            SetSelectedClass(token)
+        end)
         b:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:SetText(M.Colorize(c.name, c.token))
@@ -98,8 +105,24 @@ end
 ---------------------------------------------------------------------------
 
 local function LoadIntoEditor(name, token)
+    pickedByHand = token ~= nil
     nameBox:SetText(name or "")
+    foundText:SetText("")
     SetSelectedClass(token)
+end
+
+local function DetectClass()
+    if pickedByHand then return end
+    local name = M.NormalizeName(nameBox:GetText())
+    local token, source = M.FindClass(name)
+    SetSelectedClass(token)
+    if token then
+        foundText:SetText("Class found from " .. source .. ".")
+    elseif name then
+        foundText:SetText("|cff808080Not found nearby. Pick a class or leave it; it fills in when Penpals sees them.|r")
+    else
+        foundText:SetText("")
+    end
 end
 
 local function SaveFromEditor()
@@ -108,11 +131,7 @@ local function SaveFromEditor()
         M.Print("Enter a character name first.")
         return
     end
-    if not selectedClass then
-        M.Print("Choose a class for " .. name .. ".")
-        return
-    end
-    M.SetContact(name, selectedClass)
+    M.SetContact(name, selectedClass or M.FindClass(name))
     LoadIntoEditor(nil, nil)
     nameBox:ClearFocus()
 end
@@ -195,7 +214,7 @@ M.OnChange(RefreshList)
 
 local function CreateOptions()
     frame = CreateFrame("Frame", "PenpalsOptionsFrame", UIParent, "BasicFrameTemplateWithInset")
-    frame:SetSize(400, 520)
+    frame:SetSize(400, 548)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("HIGH")
     MakeDraggable(frame)
@@ -213,13 +232,14 @@ local function CreateOptions()
     nameBox:SetAutoFocus(false)
     nameBox:SetScript("OnEnterPressed", SaveFromEditor)
     nameBox:SetScript("OnEscapePressed", nameBox.ClearFocus)
+    nameBox:SetScript("OnTextChanged", function(_, userInput) if userInput then DetectClass() end end)
 
     local target = Button(frame, "Use target", 100)
     target:SetPoint("LEFT", nameBox, "RIGHT", 10, 0)
     target:SetScript("OnClick", UseTarget)
 
     -- Class
-    local classLabel = Label(frame, "Class:")
+    local classLabel = Label(frame, "Class (optional):")
     classLabel:SetPoint("TOPLEFT", nameLabel, "BOTTOMLEFT", 0, -38)
 
     classNameText = Label(frame, "", "GameFontHighlight")
@@ -227,7 +247,13 @@ local function CreateOptions()
 
     local pickerHeight = CreateClassPicker(classLabel)
 
-    local saveY = -(34 + 18 + 38 + pickerHeight + 22)
+    foundText = Label(frame, "", "GameFontHighlightSmall")
+    foundText:SetPoint("TOPLEFT", classLabel, "BOTTOMLEFT", 0, -(pickerHeight + 4))
+    foundText:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+    foundText:SetJustifyH("LEFT")
+    foundText:SetWordWrap(true)
+
+    local saveY = -(34 + 18 + 38 + pickerHeight + 22 + 28)
     local save = Button(frame, "Save", 90)
     save:SetPoint("TOPRIGHT", -16, saveY)
     save:SetScript("OnClick", SaveFromEditor)
@@ -273,6 +299,7 @@ function M.OpenOptions(prefillName, besideMail)
     if prefillName then
         local existing = M.GetContact(prefillName)
         LoadIntoEditor(prefillName, existing and existing.class)
+        if not (existing and existing.class) then DetectClass() end
     elseif besideMail then
         LoadIntoEditor(nil, nil)
     end

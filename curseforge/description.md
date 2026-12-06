@@ -7,7 +7,7 @@ Penpals adds a small arrow next to the mailbox **To:** box. Click it and pick a 
 ## Features
 
 - **One-click recipients.** Pick a saved name from the list next to **To:** and you're ready to type a subject.
-- **Class colors and icons.** Choose a class by clicking its icon, and the name shows in that class's color everywhere.
+- **Class colors, found for you.** Penpals looks up the class from your target, group, guild and friends. If they're not around, click a class icon, or leave it and the class fills in the first time Penpals sees them.
 - **Your characters add themselves.** Every character you log in on joins the list automatically (you can turn this off).
 - **Add as you go.** Pick **+ New Pen Pal** at the top of the list to add someone without leaving the mailbox.
 - **Use target.** Target a player and Penpals fills in their name and class for you.

@@ -1,23 +1,21 @@
 # Penpals
 
-**A saved list of mail recipients for World of Warcraft: Forever, with every name in its class color.**
+**A simple address book for your mailbox.**
 
-Penpals adds a small arrow next to the mailbox **To:** box. Click it and pick a name: your own characters, your friends' characters, anyone you mail often.
+Penpals keeps the people you mail most in one place, whether that's your own characters or your friends'. Open the mailbox, pick a name, and you're ready to write.
 
 ## Features
 
-- **One-click recipients.** Pick a saved name from the list next to **To:** and you're ready to type a subject.
-- **Class colors, found for you.** Penpals looks up the class from your target, group, guild and friends. If they're not around, click a class icon, or leave it and the class fills in the first time Penpals sees them.
-- **Your characters add themselves.** Every character you log in on joins the list automatically (you can turn this off).
-- **Add as you go.** Pick **+ New Pen Pal** at the top of the list to add someone without leaving the mailbox.
-- **Use target.** Target a player and Penpals fills in their name and class for you.
-- **Full Forever names.** Works with first names and surnames.
+- **Quick recipients:** choose a saved name right from the mailbox instead of typing it every time.
+- **Add as you go:** save new pen pals without leaving the mailbox.
+- **Your characters, automatically:** characters you log in on are added for you.
+- **Lightweight:** no setup, no extra windows unless you want them, and no other addons required.
 
 ## How to use
 
-- At a mailbox, click the arrow next to **To:**.
-- Type `/penpals`, or open Options → AddOns → Penpals, to add, edit or remove names.
+- At a mailbox, open the Penpals list next to the **To:** box and pick a name.
+- Type `/penpals` to add, edit or remove pen pals.
 
 ## Feedback
 
-Found a bug or have an idea? Open an issue on GitHub.
+Found a bug or have an idea? Leave a comment and let me know.

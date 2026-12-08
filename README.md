@@ -5,7 +5,7 @@ and your friends') next to the mailbox **To:** box, with each name in its class 
 
 <p>
   <img src="assets/screenshots/mailbox-menu.png" alt="Pen pal list next to the mailbox To: box" height="320">
-  <img src="assets/screenshots/penpals-window.webp" alt="Penpals window beside the mailbox" height="320">
+  <img src="assets/screenshots/penpals-window.png" alt="Penpals window beside the mailbox" height="320">
 </p>
 
 ## Install
@@ -22,14 +22,14 @@ then shows as `@project-version@` because only release zips have it filled in.
 - **Add pen pal...** at the bottom of that list asks for a name and, optionally, a class, then
   saves it and puts it in **To:**. If you've already typed a name in **To:** that isn't saved, it's
   filled in for you. **Manage pen pals...** opens the Penpals window beside the mailbox.
-- `/penpals` (or Options → AddOns → Penpals) opens your list of pen pals. **Add pen pal** at the
+- `/penpals` (or Esc → Options → AddOns → Penpals) opens your list of pen pals. **Add pen pal** at the
   bottom opens the same dialog, with the player you have targeted filled in. Click a name to edit it,
-  or right-click it to remove it.
+  or right-click it for **Edit** and **Remove**.
 - The class is optional. Penpals looks the name up in your target, group, guild and friends lists
   and picks the class when it finds them. Otherwise click a class icon, or leave it blank: the class
   is filled in and saved the first time Penpals sees that character. A class you pick yourself is
   never changed.
-- Characters you log in on are added automatically. Turn this off in Options → AddOns → Penpals.
+- Characters you log in on are added automatically. Turn this off in Esc → Options → AddOns → Penpals.
 
 ## Releasing
 

@@ -125,16 +125,20 @@ local function GetRow(i)
     return row
 end
 
-local SCROLLBAR_SPACE = 22 -- room kept on the right for the scroll bar
+-- The scroll frame's right inset, without and with room for the scroll bar.
+local LIST_INSET = 4
+local SCROLLBAR_SPACE = 22
 
 -- Like the game's own lists, the scroll bar only shows when there's something to scroll.
 -- When it hides, the list takes its space so row highlights reach the edge.
 local function UpdateScrollBar(yrange)
     local bar = scroll.ScrollBar
     if not bar then return end
-    local scrolls = (yrange or 0) > 0.5
+    -- The template floors the range before setting the bar, so a fraction of a pixel isn't scrollable.
+    local scrolls = math.floor(yrange or 0) > 0
     bar:SetShown(scrolls)
-    scroll:SetPoint("BOTTOMRIGHT", scroll.inset, "BOTTOMRIGHT", scrolls and -26 or -4, 4)
+    local right = LIST_INSET + (scrolls and SCROLLBAR_SPACE or 0)
+    scroll:SetPoint("BOTTOMRIGHT", scroll.inset, "BOTTOMRIGHT", -right, LIST_INSET)
     rowWidth = scrolls and listWidth or listWidth + SCROLLBAR_SPACE
     scrollChild:SetWidth(rowWidth)
     for _, row in ipairs(rows) do row:SetWidth(rowWidth) end
@@ -142,8 +146,6 @@ end
 
 local function RefreshList()
     if not frame then return end
-    local me = M.UnitFullName("player")
-    me = me and me:lower()
     local list = M.GetContacts(false)
     for i, c in ipairs(list) do
         local row = GetRow(i)
@@ -156,7 +158,7 @@ local function RefreshList()
         end
         local text = M.Colorize(c.name, c.class)
         -- The To: menu leaves out the character you're on, so say which one it is here.
-        if c.name:lower() == me then text = text .. " |cff808080(this character)|r" end
+        if M.IsCurrentCharacter(c.name) then text = text .. " |cff808080(this character)|r" end
         row.nameText:SetText(text)
         row:Show()
     end
@@ -206,11 +208,11 @@ local function CreateOptions()
 
     scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
     scroll.inset = inset
-    scroll:SetPoint("TOPLEFT", inset, "TOPLEFT", 4, -4)
-    scroll:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -26, 4)
+    scroll:SetPoint("TOPLEFT", inset, "TOPLEFT", LIST_INSET, -LIST_INSET)
+    scroll:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -(LIST_INSET + SCROLLBAR_SPACE), LIST_INSET)
 
     -- The window's width is fixed, so the rows' width can be worked out from the anchors above.
-    listWidth = FRAME_WIDTH - (portraitFrame and 10 or 14) - 30
+    listWidth = FRAME_WIDTH - (portraitFrame and 10 or 14) - 2 * LIST_INSET - SCROLLBAR_SPACE
     rowWidth = listWidth
     scrollChild = CreateFrame("Frame", nil, scroll)
     scrollChild:SetSize(listWidth, 1)

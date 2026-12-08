@@ -132,13 +132,17 @@ function M.RemoveContact(name)
     Changed()
 end
 
+-- The character you're logged in on, which the To: menu leaves out and the window marks.
+function M.IsCurrentCharacter(name)
+    local me = M.UnitFullName("player")
+    return me ~= nil and KeyFor(me) == KeyFor(name)
+end
+
 -- Sorted array of { name = "First Surname", class = "TOKEN" }.
 function M.GetContacts(excludeCurrent)
-    local me = excludeCurrent and M.UnitFullName("player")
-    local meKey = me and KeyFor(me)
     local list = {}
-    for key, info in pairs(M.db.contacts) do
-        if key ~= meKey then
+    for _, info in pairs(M.db.contacts) do
+        if not (excludeCurrent and M.IsCurrentCharacter(info.name)) then
             list[#list + 1] = { name = info.name, class = info.class }
         end
     end

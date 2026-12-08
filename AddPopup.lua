@@ -2,26 +2,39 @@ local _, ns = ...
 local M = ns.M
 
 -- A small dialog in the style of the game's own popups: a name, an optional class, Add and Cancel.
+-- The same dialog edits a saved pen pal, so adding and editing look and work the same.
 -- It's our own frame rather than a StaticPopup, because a StaticPopup has no room for the class row.
 
 local WIDTH = 320
 local ICON_SIZE = 24
 local ICON_GAP = 4
 
-local popup, nameBox, picker, statusText, addButton
+local popup, title, nameBox, picker, statusText, addButton
 local onAdded
+local editingName -- the saved name being edited, or nil when adding someone new
+local owner -- the frame the popup was opened from; it closes with it
+local hookedOwners = {}
 local pickedByHand = false -- a class chosen by clicking is never replaced by detection
 local detectedSource -- where the shown class came from, e.g. "Guildmate"
 
 local function Gray(text) return "|cff808080" .. text .. "|r" end
 
+-- When editing, a saved pen pal other than the one being edited, which the new name would collide with.
+local function RenameConflict(name)
+    if not (editingName and name) or name:lower() == editingName:lower() then return nil end
+    return M.GetContact(name)
+end
+
 local function UpdateStatus()
     local name = M.NormalizeName(nameBox:GetText())
     local token = picker:GetSelected()
+    local conflict = RenameConflict(name)
     local status
     if not name then
         status = Gray("First name and surname")
-    elseif M.HasContact(name) then
+    elseif conflict then
+        status = Gray(conflict.name .. " is already a pen pal")
+    elseif not editingName and M.HasContact(name) then
         status = Gray("Already a pen pal")
     elseif token then
         status = M.Colorize(M.ClassName(token) or token, token)
@@ -30,14 +43,14 @@ local function UpdateStatus()
         status = Gray("Not found nearby. Pick a class if you know it.")
     end
     statusText:SetText(status)
-    addButton:SetEnabled(name ~= nil)
+    addButton:SetEnabled(name ~= nil and conflict == nil)
 end
 
 -- Fills in the class Penpals already knows for the typed name, unless one was picked by hand.
 local function DetectClass()
     if not pickedByHand then
         local name = M.NormalizeName(nameBox:GetText())
-        local existing = name and M.GetContact(name)
+        local existing = name and (M.GetContact(name) or (editingName and M.GetContact(editingName)))
         local token, source
         if existing and existing.class then
             token = existing.class
@@ -52,8 +65,17 @@ end
 
 local function Accept()
     local name = M.NormalizeName(nameBox:GetText())
-    if not name then return end
+    if not name or RenameConflict(name) then return end
     local existing = M.GetContact(name)
+    if editingName then
+        -- A rename replaces the old entry and keeps its class. A change of case keeps the same entry.
+        existing = existing or M.GetContact(editingName)
+        if existing and existing.name:lower() ~= name:lower() then M.RemoveContact(existing.name) end
+        local token = picker:GetSelected() or (existing and existing.class)
+        M.SetContact(name, token)
+        popup:Hide()
+        return
+    end
     if existing then name = existing.name end
     -- Clearing the class here never wipes one that's already saved.
     local token = picker:GetSelected() or (existing and existing.class)
@@ -85,9 +107,8 @@ local function Create()
     end
     tinsert(UISpecialFrames, "PenpalsAddPopup")
 
-    local title = popup:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    title = popup:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     title:SetPoint("TOP", 0, -20)
-    title:SetText("Add a pen pal")
 
     nameBox = CreateFrame("EditBox", nil, popup, "InputBoxTemplate")
     nameBox:SetSize(200, 22)
@@ -118,7 +139,6 @@ local function Create()
     addButton = CreateFrame("Button", nil, popup, "UIPanelButtonTemplate")
     addButton:SetSize(110, 22)
     addButton:SetPoint("BOTTOMRIGHT", popup, "BOTTOM", -4, 18)
-    addButton:SetText(ADD or "Add")
     addButton:SetScript("OnClick", Accept)
 
     local cancel = CreateFrame("Button", nil, popup, "UIPanelButtonTemplate")
@@ -127,22 +147,44 @@ local function Create()
     cancel:SetText(CANCEL or "Cancel")
     cancel:SetScript("OnClick", function() popup:Hide() end)
 
-    popup:SetScript("OnHide", function() onAdded = nil end)
+    popup:SetScript("OnHide", function()
+        onAdded = nil
+        editingName = nil
+        owner = nil
+    end)
 
-    -- The popup belongs to the mailbox, so it goes away with it, like the full window does.
+    -- Opened from the mailbox, the popup goes away with it, like the full window does.
     popup:RegisterEvent("MAIL_CLOSED")
-    popup:SetScript("OnEvent", function() popup:Hide() end)
+    popup:SetScript("OnEvent", function() if not owner then popup:Hide() end end)
 end
 
--- onAdded(fullName) runs after the name is saved, or when it was already saved.
-function M.ShowAddPopup(prefill, callback)
+local function Open(name, editing, callback, from)
     if not popup then Create() end
+    owner = from
+    if from and not hookedOwners[from] then
+        hookedOwners[from] = true
+        from:HookScript("OnHide", function(self) if owner == self then popup:Hide() end end)
+    end
+    editingName = editing and name or nil
     onAdded = callback
     pickedByHand = false
-    nameBox:SetText(prefill or "")
+    title:SetText(editing and "Edit pen pal" or "Add a pen pal")
+    addButton:SetText(editing and (SAVE or "Save") or (ADD or "Add"))
+    nameBox:SetText(name or "")
     DetectClass()
     popup:Show()
     popup:Raise()
     nameBox:HighlightText()
     nameBox:SetFocus()
+end
+
+-- onAdded(fullName) runs after the name is saved, or when it was already saved.
+-- from: the frame it was opened from, so it closes with it. Without one it belongs to the mailbox.
+function M.ShowAddPopup(prefill, callback, from)
+    Open(prefill, false, callback, from)
+end
+
+function M.ShowEditPopup(name, from)
+    local existing = M.GetContact(name)
+    if existing then Open(existing.name, true, nil, from) end
 end

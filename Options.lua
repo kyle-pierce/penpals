@@ -6,6 +6,9 @@ local LIST_WIDTH = 330
 local ICON_SIZE = 30
 local ICON_GAP = 4
 local ICONS_PER_ROW = 10
+local FRAME_WIDTH, FRAME_HEIGHT = 400, 440 -- 440 is about the mailbox's height, used when it isn't open
+local CONTENT_TOP = 66 -- clears the title bar and the portrait
+local PORTRAIT = "Interface\\Icons\\INV_Letter_15"
 
 local frame, nameBox, classNameText, foundText, autoAddCheck, scrollChild, emptyText
 local selectedClass
@@ -20,6 +23,29 @@ local function MakeDraggable(f)
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving)
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
+end
+
+-- The mailbox uses the portrait frame; fall back to the plain one if this client lacks it.
+local function HasTemplate(name)
+    return C_XMLUtil and C_XMLUtil.GetTemplateInfo and C_XMLUtil.GetTemplateInfo(name) ~= nil
+end
+
+local function SetPortrait(f, texture)
+    if f.SetPortraitToAsset then
+        f:SetPortraitToAsset(texture)
+    else
+        local portrait = f.portrait or (f.PortraitContainer and f.PortraitContainer.portrait)
+        if portrait and SetPortraitToTexture then SetPortraitToTexture(portrait, texture) end
+    end
+end
+
+local function SetTitle(f, text)
+    if f.SetTitle then
+        f:SetTitle(text)
+    else
+        local title = f.TitleText or (f.TitleContainer and f.TitleContainer.TitleText)
+        if title then title:SetText(text) end
+    end
 end
 
 local function Label(parent, text, template)
@@ -213,18 +239,24 @@ M.OnChange(RefreshList)
 ---------------------------------------------------------------------------
 
 local function CreateOptions()
-    frame = CreateFrame("Frame", "PenpalsOptionsFrame", UIParent, "BasicFrameTemplateWithInset")
-    frame:SetSize(400, 534)
+    local portraitFrame = HasTemplate("ButtonFrameTemplate")
+    local top = portraitFrame and CONTENT_TOP or 34
+    frame = CreateFrame("Frame", "PenpalsOptionsFrame", UIParent,
+        portraitFrame and "ButtonFrameTemplate" or "BasicFrameTemplateWithInset")
+    frame:SetSize(FRAME_WIDTH, FRAME_HEIGHT)
     frame:SetPoint("CENTER")
-    frame:SetFrameStrata("HIGH")
+    -- Same layer as the mailbox and other panels, so it doesn't sit over everything.
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetToplevel(true)
     MakeDraggable(frame)
     frame:Hide()
     tinsert(UISpecialFrames, "PenpalsOptionsFrame")
-    if frame.TitleText then frame.TitleText:SetText("Penpals") end
+    SetTitle(frame, "Penpals")
+    if portraitFrame then SetPortrait(frame, PORTRAIT) end
 
     -- Name
     local nameLabel = Label(frame, "Character name (first and surname)")
-    nameLabel:SetPoint("TOPLEFT", 16, -34)
+    nameLabel:SetPoint("TOPLEFT", 16, -top)
 
     nameBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
     nameBox:SetSize(200, 22)
@@ -253,7 +285,7 @@ local function CreateOptions()
     foundText:SetJustifyH("LEFT")
     foundText:SetWordWrap(false)
 
-    local saveY = -(34 + 18 + 38 + pickerHeight + 34)
+    local saveY = -(top + 18 + 38 + pickerHeight + 34)
     local save = Button(frame, "Save", 90)
     save:SetPoint("TOPRIGHT", -16, saveY)
     save:SetScript("OnClick", SaveFromEditor)
@@ -279,6 +311,13 @@ local function CreateOptions()
     local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", listLabel, "BOTTOMLEFT", -4, -6)
     scroll:SetPoint("BOTTOMRIGHT", -34, 14)
+
+    -- The list sits in the frame's inset, like the Friends list, instead of the inset framing everything.
+    if frame.Inset then
+        frame.Inset:ClearAllPoints()
+        frame.Inset:SetPoint("TOPLEFT", scroll, "TOPLEFT", -6, 6)
+        frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 8)
+    end
 
     scrollChild = CreateFrame("Frame", nil, scroll)
     scrollChild:SetSize(LIST_WIDTH, 1)
@@ -309,6 +348,11 @@ function M.OpenOptions(prefillName, besideMail)
     if openedBesideMail then
         frame:ClearAllPoints()
         frame:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 8, 0)
+        -- Docked panels line up top and bottom with the frame they sit beside.
+        local mailHeight = MailFrame:GetHeight()
+        frame:SetHeight(mailHeight and mailHeight > 0 and mailHeight or FRAME_HEIGHT)
+    else
+        frame:SetHeight(FRAME_HEIGHT)
     end
     frame:Show()
     frame:Raise()

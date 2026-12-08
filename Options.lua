@@ -2,19 +2,12 @@ local _, ns = ...
 local M = ns.M
 
 local ROW_HEIGHT = 24
-local LIST_WIDTH = 330
-local ICON_SIZE = 30
-local ICON_GAP = 4
-local ICONS_PER_ROW = 10
-local FRAME_WIDTH, FRAME_HEIGHT = 400, 440 -- 440 is about the mailbox's height, used when it isn't open
-local CONTENT_TOP = 66 -- clears the title bar and the portrait
+-- About the mailbox's size, used when it isn't open. Same width as the Friends list.
+local FRAME_WIDTH, FRAME_HEIGHT = 338, 440
 local PORTRAIT = "Interface\\Icons\\INV_Letter_15"
 
-local frame, nameBox, classNameText, foundText, autoAddCheck, scrollChild, emptyText, saveButton, clearButton
-local selectedClass
-local editingName -- the saved name being edited, or nil when adding someone new
-local pickedByHand = false -- a class chosen by clicking is never replaced by detection
-local classPicker
+local frame, scrollChild, emptyText
+local listWidth
 local rows = {}
 
 local function MakeDraggable(f)
@@ -57,17 +50,6 @@ end
 
 local HAS_SETTINGS_PANEL = Settings and Settings.RegisterCanvasLayoutCategory and true or false
 
-local function AutoAddCheck(parent)
-    local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    check:SetSize(24, 24)
-    local label = check.Text or Label(check, "", "GameFontHighlight")
-    label:ClearAllPoints()
-    label:SetPoint("LEFT", check, "RIGHT", 2, 0)
-    label:SetText("Add characters I log in on automatically")
-    check:SetScript("OnClick", function(self) M.db.autoAddSelf = self:GetChecked() end)
-    return check
-end
-
 local function Button(parent, text, width)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
     b:SetSize(width or 90, 22)
@@ -76,106 +58,18 @@ local function Button(parent, text, width)
 end
 
 ---------------------------------------------------------------------------
--- Class picker
----------------------------------------------------------------------------
-
-local function UpdateClassButtons()
-    classPicker:SetSelected(selectedClass)
-    if selectedClass then
-        classNameText:SetText(M.Colorize(M.ClassName(selectedClass) or selectedClass, selectedClass))
-    else
-        classNameText:SetText("|cff808080Not set|r")
-    end
-end
-
-local function SetSelectedClass(token)
-    selectedClass = token
-    if frame then UpdateClassButtons() end
-end
-
----------------------------------------------------------------------------
--- Editor
----------------------------------------------------------------------------
-
-local function UpdateEditMode()
-    if not saveButton then return end
-    if editingName then
-        saveButton:SetText("Save changes")
-        saveButton:SetWidth(110)
-        clearButton:SetText("Cancel")
-    else
-        saveButton:SetText("Save")
-        saveButton:SetWidth(90)
-        clearButton:SetText("Clear")
-    end
-    for _, row in ipairs(rows) do
-        if editingName and row:IsShown() and row.contactName == editingName then
-            row:LockHighlight()
-        else
-            row:UnlockHighlight()
-        end
-    end
-end
-
--- editing: true when name is a saved pen pal, so saving updates it instead of adding a second entry.
-local function LoadIntoEditor(name, token, editing)
-    pickedByHand = token ~= nil
-    editingName = editing and name or nil
-    nameBox:SetText(name or "")
-    foundText:SetText("")
-    SetSelectedClass(token)
-    UpdateEditMode()
-end
-
-local function DetectClass()
-    if pickedByHand then return end
-    local name = M.NormalizeName(nameBox:GetText())
-    local token, source = M.FindClass(name)
-    SetSelectedClass(token)
-    if token then
-        foundText:SetText(source)
-    elseif name then
-        foundText:SetText("|cff808080Not found nearby. Pick a class, or it fills in later.|r")
-    else
-        foundText:SetText("")
-    end
-end
-
-local function SaveFromEditor()
-    local name = M.NormalizeName(nameBox:GetText())
-    if not name then
-        M.Print("Enter a character name first.")
-        return
-    end
-    -- A renamed pen pal replaces the old entry. A name that only changed case keeps the same key.
-    if editingName and editingName:lower() ~= name:lower() then
-        -- Renaming onto someone else who's saved would merge the two, so keep the form open instead.
-        local other = M.GetContact(name)
-        if other then
-            M.Print(other.name .. " is already saved. Pick a different name, or Cancel.")
-            return
-        end
-        M.RemoveContact(editingName)
-    end
-    M.SetContact(name, selectedClass or M.FindClass(name))
-    LoadIntoEditor(nil, nil)
-    nameBox:ClearFocus()
-end
-
-local function UseTarget()
-    if not UnitIsPlayer("target") then
-        M.Print("Target a player first.")
-        return
-    end
-    local _, token = UnitClass("target")
-    -- A saved target opens for editing; anyone else starts a new entry.
-    local existing = M.GetContact(M.UnitFullName("target"))
-    LoadIntoEditor(existing and existing.name or M.UnitFullName("target"), token, existing ~= nil)
-end
-
----------------------------------------------------------------------------
 -- List
 ---------------------------------------------------------------------------
+
+local function EditContact(name)
+    M.ShowEditPopup(name, frame)
+end
+
+local function AddContact()
+    -- Like adding a friend: a player you're targeting who isn't saved yet is filled in for you.
+    local target = UnitIsPlayer("target") and M.UnitFullName("target")
+    M.ShowAddPopup(target and not M.HasContact(target) and target or nil, nil, frame)
+end
 
 local function RemoveWithNotice(name)
     M.RemoveContact(name)
@@ -187,7 +81,7 @@ local function ShowRowMenu(row)
     GameTooltip:Hide()
     MenuUtil.CreateContextMenu(row, function(_, root)
         root:CreateTitle(M.Colorize(name, class))
-        root:CreateButton("Edit", function() LoadIntoEditor(name, class, true) end)
+        root:CreateButton("Edit", function() EditContact(name) end)
         root:CreateButton("Remove", function() RemoveWithNotice(name) end)
     end)
 end
@@ -197,7 +91,7 @@ local function GetRow(i)
     if row then return row end
 
     row = CreateFrame("Button", nil, scrollChild)
-    row:SetSize(LIST_WIDTH, ROW_HEIGHT)
+    row:SetSize(listWidth, ROW_HEIGHT)
     row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
     row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 
@@ -216,7 +110,7 @@ local function GetRow(i)
         if mouseButton == "RightButton" then
             ShowRowMenu(self)
         else
-            LoadIntoEditor(self.contactName, self.class, true)
+            EditContact(self.contactName)
         end
     end)
     row:SetScript("OnEnter", function(self)
@@ -248,9 +142,6 @@ local function RefreshList()
         row:Show()
     end
     for i = #list + 1, #rows do rows[i]:Hide() end
-    -- The pen pal being edited was removed, so the form is adding a new one again.
-    if editingName and not M.HasContact(editingName) then editingName = nil end
-    UpdateEditMode()
     scrollChild:SetHeight(math.max(1, #list * ROW_HEIGHT))
     emptyText:SetShown(#list == 0)
 end
@@ -262,8 +153,8 @@ M.OnChange(RefreshList)
 ---------------------------------------------------------------------------
 
 local function CreateOptions()
+    -- The mailbox uses the portrait frame; the plain frame is a fallback for clients without it.
     local portraitFrame = HasTemplate("ButtonFrameTemplate")
-    local top = portraitFrame and CONTENT_TOP or 34
     frame = CreateFrame("Frame", "PenpalsOptionsFrame", UIParent,
         portraitFrame and "ButtonFrameTemplate" or "BasicFrameTemplateWithInset")
     frame:SetSize(FRAME_WIDTH, FRAME_HEIGHT)
@@ -276,102 +167,45 @@ local function CreateOptions()
     tinsert(UISpecialFrames, "PenpalsOptionsFrame")
     SetTitle(frame, "Penpals")
     if portraitFrame then SetPortrait(frame, PORTRAIT) end
-    -- Older clients draw a bottom button bar on this template; we have no buttons there.
-    if portraitFrame and ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(frame) end
 
-    -- Name
-    local nameLabel = Label(frame, "Character name (first and surname)")
-    nameLabel:SetPoint("TOPLEFT", 16, -top)
+    -- Like the Friends list: the list fills the window, with Add at the bottom left.
+    local add = Button(frame, "Add pen pal", 131)
+    add:SetScript("OnClick", AddContact)
 
-    nameBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-    nameBox:SetSize(200, 22)
-    nameBox:SetPoint("TOPLEFT", nameLabel, "BOTTOMLEFT", 6, -4)
-    nameBox:SetAutoFocus(false)
-    nameBox:SetScript("OnEnterPressed", SaveFromEditor)
-    nameBox:SetScript("OnEscapePressed", nameBox.ClearFocus)
-    nameBox:SetScript("OnTextChanged", function(_, userInput) if userInput then DetectClass() end end)
-
-    local target = Button(frame, "Use target", 100)
-    target:SetPoint("LEFT", nameBox, "RIGHT", 10, 0)
-    target:SetScript("OnClick", UseTarget)
-
-    -- Class
-    local classLabel = Label(frame, "Class (optional):")
-    classLabel:SetPoint("TOPLEFT", nameLabel, "BOTTOMLEFT", 0, -38)
-
-    classNameText = Label(frame, "", "GameFontHighlight")
-    classNameText:SetPoint("LEFT", classLabel, "RIGHT", 6, 0)
-
-    classPicker = M.CreateClassPicker(frame, {
-        size = ICON_SIZE, gap = ICON_GAP, perRow = ICONS_PER_ROW,
-        onPick = function(token)
-            pickedByHand = token ~= nil
-            foundText:SetText("")
-            SetSelectedClass(token)
-        end,
-    })
-    classPicker:SetPoint("TOPLEFT", classLabel, "BOTTOMLEFT", 0, -6)
-    local pickerHeight = math.ceil(#M.GetClasses() / ICONS_PER_ROW) * (ICON_SIZE + ICON_GAP) + 6
-
-    foundText = Label(frame, "", "GameFontHighlightSmall")
-    foundText:SetPoint("TOPLEFT", classLabel, "BOTTOMLEFT", 0, -(pickerHeight + 4))
-    foundText:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
-    foundText:SetJustifyH("LEFT")
-    foundText:SetWordWrap(false)
-
-    local saveY = -(top + 18 + 38 + pickerHeight + 34)
-    saveButton = Button(frame, "Save", 90)
-    saveButton:SetPoint("TOPRIGHT", -16, saveY)
-    saveButton:SetScript("OnClick", SaveFromEditor)
-
-    clearButton = Button(frame, "Clear", 70)
-    clearButton:SetPoint("RIGHT", saveButton, "LEFT", -6, 0)
-    clearButton:SetScript("OnClick", function() LoadIntoEditor(nil, nil) end)
-
-    -- Settings live in the game's AddOns settings; only clients without that panel keep them here.
-    local listLabel = Label(frame, "Saved recipients")
-    if HAS_SETTINGS_PANEL then
-        listLabel:SetPoint("TOPLEFT", 16, saveY - 32)
+    local inset = frame.Inset or CreateFrame("Frame", nil, frame)
+    inset:ClearAllPoints()
+    if portraitFrame then
+        -- The template's own spots: inset below the portrait, button in the bottom bar.
+        inset:SetPoint("TOPLEFT", 4, -60)
+        inset:SetPoint("BOTTOMRIGHT", -6, 26)
+        add:SetPoint("BOTTOMLEFT", 4, 4)
     else
-        autoAddCheck = AutoAddCheck(frame)
-        autoAddCheck:SetPoint("TOPLEFT", 12, saveY - 32)
-        listLabel:SetPoint("TOPLEFT", autoAddCheck, "BOTTOMLEFT", 4, -10)
+        inset:SetPoint("TOPLEFT", 8, -28)
+        inset:SetPoint("BOTTOMRIGHT", -6, 36)
+        add:SetPoint("BOTTOMLEFT", 10, 10)
     end
 
     local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", listLabel, "BOTTOMLEFT", -4, -6)
-    scroll:SetPoint("BOTTOMRIGHT", -34, 14)
+    scroll:SetPoint("TOPLEFT", inset, "TOPLEFT", 4, -4)
+    scroll:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -26, 4)
 
-    -- The list sits in the frame's inset, like the Friends list, instead of the inset framing everything.
-    if frame.Inset then
-        frame.Inset:ClearAllPoints()
-        frame.Inset:SetPoint("TOPLEFT", scroll, "TOPLEFT", -6, 6)
-        frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 8)
-    end
-
+    -- The window's width is fixed, so the rows' width can be worked out from the anchors above.
+    listWidth = FRAME_WIDTH - (portraitFrame and 10 or 14) - 30
     scrollChild = CreateFrame("Frame", nil, scroll)
-    scrollChild:SetSize(LIST_WIDTH, 1)
+    scrollChild:SetSize(listWidth, 1)
     scroll:SetScrollChild(scrollChild)
 
-    emptyText = Label(frame, "No one saved yet. Add a name above.", "GameFontDisable")
-    emptyText:SetPoint("TOP", scroll, "TOP", 0, -20)
-
-    UpdateClassButtons()
+    emptyText = frame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    emptyText:SetPoint("TOPLEFT", inset, "TOPLEFT", 16, -20)
+    emptyText:SetPoint("RIGHT", inset, "RIGHT", -16, 0)
+    emptyText:SetText("No pen pals yet. Click Add pen pal to save someone you write to.")
 end
 
 local openedBesideMail = false
 
--- besideMail: open next to the mailbox and close with it, ready to type a new name.
-function M.OpenOptions(prefillName, besideMail)
+-- besideMail: open next to the mailbox and close with it.
+function M.OpenOptions(besideMail)
     if not frame then CreateOptions() end
-    if autoAddCheck then autoAddCheck:SetChecked(M.db.autoAddSelf) end
-    if prefillName then
-        local existing = M.GetContact(prefillName)
-        LoadIntoEditor(existing and existing.name or prefillName, existing and existing.class, existing ~= nil)
-        if not (existing and existing.class) then DetectClass() end
-    elseif besideMail then
-        LoadIntoEditor(nil, nil)
-    end
     RefreshList()
 
     openedBesideMail = besideMail and MailFrame and MailFrame:IsShown() or false
@@ -386,7 +220,6 @@ function M.OpenOptions(prefillName, besideMail)
     end
     frame:Show()
     frame:Raise()
-    if besideMail then nameBox:SetFocus() end
 end
 
 local mailEvents = CreateFrame("Frame")
@@ -414,7 +247,13 @@ if HAS_SETTINGS_PANEL then
         M.OpenOptions()
     end)
 
-    local autoAdd = AutoAddCheck(panel)
+    local autoAdd = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+    autoAdd:SetSize(24, 24)
+    local autoAddLabel = autoAdd.Text or Label(autoAdd, "", "GameFontHighlight")
+    autoAddLabel:ClearAllPoints()
+    autoAddLabel:SetPoint("LEFT", autoAdd, "RIGHT", 2, 0)
+    autoAddLabel:SetText("Add characters I log in on automatically")
+    autoAdd:SetScript("OnClick", function(self) M.db.autoAddSelf = self:GetChecked() end)
     autoAdd:SetPoint("TOPLEFT", open, "BOTTOMLEFT", -4, -16)
     panel:SetScript("OnShow", function() autoAdd:SetChecked(M.db.autoAddSelf) end)
 

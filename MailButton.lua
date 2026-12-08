@@ -31,7 +31,7 @@ local function BuildMenu(_, root)
         -- You add someone at the mailbox to write to them, so they go straight into To:.
         M.ShowAddPopup(prefill, FillRecipient)
     end)
-    root:CreateButton("Manage pen pals...", function() M.OpenOptions(nil, true) end)
+    root:CreateButton("Manage pen pals...", function() M.OpenOptions(true) end)
 end
 
 function ns.SetupMailButton()

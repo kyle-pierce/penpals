@@ -22,14 +22,14 @@ then shows as `@project-version@` because only release zips have it filled in.
 - **Add pen pal...** at the bottom of that list asks for a name and, optionally, a class, then
   saves it and puts it in **To:**. If you've already typed a name in **To:** that isn't saved, it's
   filled in for you. **Manage pen pals...** opens the Penpals window beside the mailbox.
-- `/penpals` (or Options → AddOns → Penpals) opens the list: type a full name (first name and
-  surname, e.g. `Stuper Bonkbolt`) and **Save**. **Use target** fills in the name and class of the
-  player you have targeted.
+- `/penpals` (or Options → AddOns → Penpals) opens your list of pen pals. **Add pen pal** at the
+  bottom opens the same dialog, with the player you have targeted filled in. Click a name to edit it,
+  or right-click it to remove it.
 - The class is optional. Penpals looks the name up in your target, group, guild and friends lists
   and picks the class when it finds them. Otherwise click a class icon, or leave it blank: the class
   is filled in and saved the first time Penpals sees that character. A class you pick yourself is
   never changed.
-- Characters you log in on are added automatically (you can turn this off).
+- Characters you log in on are added automatically. Turn this off in Options → AddOns → Penpals.
 
 ## Releasing
 

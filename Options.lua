@@ -55,6 +55,19 @@ local function Label(parent, text, template)
     return fs
 end
 
+local HAS_SETTINGS_PANEL = Settings and Settings.RegisterCanvasLayoutCategory and true or false
+
+local function AutoAddCheck(parent)
+    local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    check:SetSize(24, 24)
+    local label = check.Text or Label(check, "", "GameFontHighlight")
+    label:ClearAllPoints()
+    label:SetPoint("LEFT", check, "RIGHT", 2, 0)
+    label:SetText("Add characters I log in on automatically")
+    check:SetScript("OnClick", function(self) M.db.autoAddSelf = self:GetChecked() end)
+    return check
+end
+
 local function Button(parent, text, width)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
     b:SetSize(width or 90, 22)
@@ -353,19 +366,15 @@ local function CreateOptions()
     clearButton:SetPoint("RIGHT", saveButton, "LEFT", -6, 0)
     clearButton:SetScript("OnClick", function() LoadIntoEditor(nil, nil) end)
 
-    -- Settings
-    autoAddCheck = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
-    autoAddCheck:SetSize(24, 24)
-    autoAddCheck:SetPoint("TOPLEFT", 12, saveY - 32)
-    local checkLabel = autoAddCheck.Text or Label(autoAddCheck, "", "GameFontHighlight")
-    checkLabel:ClearAllPoints()
-    checkLabel:SetPoint("LEFT", autoAddCheck, "RIGHT", 2, 0)
-    checkLabel:SetText("Add characters I log in on automatically")
-    autoAddCheck:SetScript("OnClick", function(self) M.db.autoAddSelf = self:GetChecked() end)
-
-    -- List
+    -- Settings live in the game's AddOns settings; only clients without that panel keep them here.
     local listLabel = Label(frame, "Saved recipients")
-    listLabel:SetPoint("TOPLEFT", autoAddCheck, "BOTTOMLEFT", 4, -10)
+    if HAS_SETTINGS_PANEL then
+        listLabel:SetPoint("TOPLEFT", 16, saveY - 32)
+    else
+        autoAddCheck = AutoAddCheck(frame)
+        autoAddCheck:SetPoint("TOPLEFT", 12, saveY - 32)
+        listLabel:SetPoint("TOPLEFT", autoAddCheck, "BOTTOMLEFT", 4, -10)
+    end
 
     local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", listLabel, "BOTTOMLEFT", -4, -6)
@@ -393,7 +402,7 @@ local openedBesideMail = false
 -- besideMail: open next to the mailbox and close with it, ready to type a new name.
 function M.OpenOptions(prefillName, besideMail)
     if not frame then CreateOptions() end
-    autoAddCheck:SetChecked(M.db.autoAddSelf)
+    if autoAddCheck then autoAddCheck:SetChecked(M.db.autoAddSelf) end
     if prefillName then
         local existing = M.GetContact(prefillName)
         LoadIntoEditor(existing and existing.name or prefillName, existing and existing.class, existing ~= nil)
@@ -429,7 +438,7 @@ end)
 -- Entry in the game's AddOns settings
 ---------------------------------------------------------------------------
 
-if Settings and Settings.RegisterCanvasLayoutCategory then
+if HAS_SETTINGS_PANEL then
     local panel = CreateFrame("Frame")
     local title = Label(panel, "Penpals", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 16, -16)
@@ -442,6 +451,10 @@ if Settings and Settings.RegisterCanvasLayoutCategory then
         if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
         M.OpenOptions()
     end)
+
+    local autoAdd = AutoAddCheck(panel)
+    autoAdd:SetPoint("TOPLEFT", open, "BOTTOMLEFT", -4, -16)
+    panel:SetScript("OnShow", function() autoAdd:SetChecked(M.db.autoAddSelf) end)
 
     local category = Settings.RegisterCanvasLayoutCategory(panel, "Penpals")
     Settings.RegisterAddOnCategory(category)

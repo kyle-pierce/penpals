@@ -4,6 +4,8 @@ local M = ns.M
 local button
 
 local function FillRecipient(fullName)
+    -- Never write into, or move focus to, a Send Mail tab that isn't showing.
+    if not (SendMailFrame and SendMailFrame:IsVisible()) then return end
     local box = SendMailNameEditBox
     box:SetText(fullName)
     box:SetCursorPosition(0)

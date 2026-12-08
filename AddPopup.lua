@@ -25,6 +25,8 @@ local function UpdateHint(dialog)
     if text then text:SetText("Add a pen pal\n" .. hint) end
     local accept = AcceptButtonOf(dialog)
     if accept then accept:SetEnabled(name ~= nil) end
+    -- The popup only sizes itself on show, so a long name that wraps the hint would overlap the box.
+    if StaticPopup_Resize then StaticPopup_Resize(dialog, dialog.which) end
 end
 
 local function Accept(dialog)
@@ -73,3 +75,8 @@ StaticPopupDialogs["PENPALS_ADD"] = {
 function M.ShowAddPopup(prefill, onAdded)
     StaticPopup_Show("PENPALS_ADD", nil, nil, { prefill = prefill, onAdded = onAdded })
 end
+
+-- The popup belongs to the mailbox, so it goes away with it, like the full window does.
+local mailEvents = CreateFrame("Frame")
+mailEvents:RegisterEvent("MAIL_CLOSED")
+mailEvents:SetScript("OnEvent", function() StaticPopup_Hide("PENPALS_ADD") end)

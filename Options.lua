@@ -253,6 +253,8 @@ local function CreateOptions()
     tinsert(UISpecialFrames, "PenpalsOptionsFrame")
     SetTitle(frame, "Penpals")
     if portraitFrame then SetPortrait(frame, PORTRAIT) end
+    -- Older clients draw a bottom button bar on this template; we have no buttons there.
+    if portraitFrame and ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(frame) end
 
     -- Name
     local nameLabel = Label(frame, "Character name (first and surname)")
@@ -378,7 +380,11 @@ if Settings and Settings.RegisterCanvasLayoutCategory then
     desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
     local open = Button(panel, "Open Penpals", 140)
     open:SetPoint("TOPLEFT", desc, "BOTTOMLEFT", 0, -12)
-    open:SetScript("OnClick", function() M.OpenOptions() end)
+    open:SetScript("OnClick", function()
+        -- The settings panel sits above the window's strata, so close it or the window opens behind it.
+        if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+        M.OpenOptions()
+    end)
 
     local category = Settings.RegisterCanvasLayoutCategory(panel, "Penpals")
     Settings.RegisterAddOnCategory(category)

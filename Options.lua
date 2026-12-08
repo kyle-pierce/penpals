@@ -211,6 +211,7 @@ local function CreateOptions()
 
     -- The window's width is fixed, so the rows' width can be worked out from the anchors above.
     listWidth = FRAME_WIDTH - (portraitFrame and 10 or 14) - 30
+    rowWidth = listWidth
     scrollChild = CreateFrame("Frame", nil, scroll)
     scrollChild:SetSize(listWidth, 1)
     scroll:SetScrollChild(scrollChild)

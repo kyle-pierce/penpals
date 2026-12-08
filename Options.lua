@@ -12,7 +12,6 @@ local selectedClass
 local pickedByHand = false -- a class chosen by clicking is never replaced by detection
 local classButtons = {}
 local rows = {}
-local ShowRowMenu
 
 local function MakeDraggable(f)
     f:SetMovable(true)
@@ -155,7 +154,7 @@ local function RemoveWithNotice(name)
     M.Print(name .. " removed from your pen pals.")
 end
 
-ShowRowMenu = function(row)
+local function ShowRowMenu(row)
     local name, class = row.contactName, row.class
     GameTooltip:Hide()
     MenuUtil.CreateContextMenu(row, function(_, root)

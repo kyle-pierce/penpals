@@ -1,7 +1,7 @@
 # Penpals
 
-A World of Warcraft: Forever addon. It adds a saved list of mail recipients (your own characters
-and your friends') next to the mailbox **To:** box, with each name in its class color.
+A World of Warcraft: Forever addon. It keeps a list of pen pals (your own characters and your
+friends') next to the mailbox **To:** box, with each name in its class color.
 
 <p>
   <img src="assets/screenshots/mailbox-menu.png" alt="Pen pal list next to the mailbox To: box" height="320">
@@ -29,7 +29,9 @@ then shows as `@project-version@` because only release zips have it filled in.
   and picks the class when it finds them. Otherwise click a class icon, or leave it blank: the class
   is filled in and saved the first time Penpals sees that character. A class you pick yourself is
   never changed.
-- Characters you log in on are added automatically. Turn this off in Esc → Options → AddOns → Penpals.
+- Characters you log in on are added as pen pals automatically. Turn this off in Esc → Options → AddOns → Penpals.
+  The Penpals window marks the character you're playing with *(this character)*; the **To:** list
+  leaves it out, since you can't mail yourself.
 
 ## Releasing
 

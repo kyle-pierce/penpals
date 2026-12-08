@@ -6,14 +6,14 @@ Penpals keeps the people you mail most in one place, whether that's your own cha
 
 ## Features
 
-- **Quick recipients:** choose a saved name right from the mailbox instead of typing it every time.
+- **Quick pen pals:** pick a pen pal right from the mailbox instead of typing their name every time.
 - **Add as you go:** save new pen pals without leaving the mailbox.
-- **Your characters, automatically:** characters you log in on are added for you.
+- **Your characters, automatically:** characters you log in on are added as pen pals for you.
 - **Lightweight:** no setup, no extra windows unless you want them, and no other addons required.
 
 ## How to use
 
-- At a mailbox, open the Penpals list next to the **To:** box and pick a name.
+- At a mailbox, open the Penpals list next to the **To:** box and pick a pen pal.
 - Type `/penpals` to add, edit or remove pen pals.
 
 ## Feedback

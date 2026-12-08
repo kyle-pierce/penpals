@@ -211,6 +211,21 @@ end
 -- List
 ---------------------------------------------------------------------------
 
+local function RemoveWithNotice(name)
+    M.RemoveContact(name)
+    M.Print(name .. " removed from your pen pals.")
+end
+
+local function ShowRowMenu(row)
+    local name, class = row.contactName, row.class
+    GameTooltip:Hide()
+    MenuUtil.CreateContextMenu(row, function(_, root)
+        root:CreateTitle(M.Colorize(name, class))
+        root:CreateButton("Edit", function() LoadIntoEditor(name, class, true) end)
+        root:CreateButton("Remove", function() RemoveWithNotice(name) end)
+    end)
+end
+
 local function GetRow(i)
     local row = rows[i]
     if row then return row end
@@ -226,20 +241,23 @@ local function GetRow(i)
 
     row.nameText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     row.nameText:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
-    row.nameText:SetPoint("RIGHT", -76, 0)
+    row.nameText:SetPoint("RIGHT", -6, 0)
     row.nameText:SetJustifyH("LEFT")
 
-    row.remove = Button(row, "Remove", 66)
-    row.remove:SetHeight(18)
-    row.remove:SetPoint("RIGHT", -2, 0)
-    row.remove:SetScript("OnClick", function() M.RemoveContact(row.contactName) end)
-
-    row:SetScript("OnClick", function() LoadIntoEditor(row.contactName, row.class, true) end)
+    -- Like the Friends list: rows stay clean and the actions live in a right-click menu.
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(self, mouseButton)
+        if mouseButton == "RightButton" then
+            ShowRowMenu(self)
+        else
+            LoadIntoEditor(self.contactName, self.class, true)
+        end
+    end)
     row:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(M.Colorize(self.contactName, self.class))
         if self.class then GameTooltip:AddLine(M.ClassName(self.class), 1, 1, 1) end
-        GameTooltip:AddLine("Click to edit.", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("Click to edit. Right-click for more.", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
     row:SetScript("OnLeave", GameTooltip_Hide)

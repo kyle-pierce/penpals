@@ -156,7 +156,13 @@ local function SaveFromEditor()
         return
     end
     -- A renamed pen pal replaces the old entry. A name that only changed case keeps the same key.
-    if editingName and M.HasContact(editingName) and editingName:lower() ~= name:lower() then
+    if editingName and editingName:lower() ~= name:lower() then
+        -- Renaming onto someone else who's saved would merge the two, so keep the form open instead.
+        local other = M.GetContact(name)
+        if other then
+            M.Print(other.name .. " is already saved. Pick a different name, or Cancel.")
+            return
+        end
         M.RemoveContact(editingName)
     end
     M.SetContact(name, selectedClass or M.FindClass(name))

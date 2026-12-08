@@ -7,8 +7,9 @@ local ICON_SIZE = 30
 local ICON_GAP = 4
 local ICONS_PER_ROW = 10
 
-local frame, nameBox, classNameText, foundText, autoAddCheck, scrollChild, emptyText
+local frame, nameBox, classNameText, foundText, autoAddCheck, scrollChild, emptyText, saveButton, clearButton
 local selectedClass
+local editingName -- the saved name being edited, or nil when adding someone new
 local pickedByHand = false -- a class chosen by clicking is never replaced by detection
 local classButtons = {}
 local rows = {}
@@ -104,11 +105,34 @@ end
 -- Editor
 ---------------------------------------------------------------------------
 
-local function LoadIntoEditor(name, token)
+local function UpdateEditMode()
+    if not saveButton then return end
+    if editingName then
+        saveButton:SetText("Save changes")
+        saveButton:SetWidth(110)
+        clearButton:SetText("Cancel")
+    else
+        saveButton:SetText("Save")
+        saveButton:SetWidth(90)
+        clearButton:SetText("Clear")
+    end
+    for _, row in ipairs(rows) do
+        if editingName and row:IsShown() and row.contactName == editingName then
+            row:LockHighlight()
+        else
+            row:UnlockHighlight()
+        end
+    end
+end
+
+-- editing: true when name is a saved pen pal, so saving updates it instead of adding a second entry.
+local function LoadIntoEditor(name, token, editing)
     pickedByHand = token ~= nil
+    editingName = editing and name or nil
     nameBox:SetText(name or "")
     foundText:SetText("")
     SetSelectedClass(token)
+    UpdateEditMode()
 end
 
 local function DetectClass()
@@ -131,6 +155,10 @@ local function SaveFromEditor()
         M.Print("Enter a character name first.")
         return
     end
+    -- A renamed pen pal replaces the old entry. A name that only changed case keeps the same key.
+    if editingName and M.HasContact(editingName) and editingName:lower() ~= name:lower() then
+        M.RemoveContact(editingName)
+    end
     M.SetContact(name, selectedClass or M.FindClass(name))
     LoadIntoEditor(nil, nil)
     nameBox:ClearFocus()
@@ -142,7 +170,9 @@ local function UseTarget()
         return
     end
     local _, token = UnitClass("target")
-    LoadIntoEditor(M.UnitFullName("target"), token)
+    -- A saved target opens for editing; anyone else starts a new entry.
+    local existing = M.GetContact(M.UnitFullName("target"))
+    LoadIntoEditor(existing and existing.name or M.UnitFullName("target"), token, existing ~= nil)
 end
 
 ---------------------------------------------------------------------------
@@ -172,7 +202,7 @@ local function GetRow(i)
     row.remove:SetPoint("RIGHT", -2, 0)
     row.remove:SetScript("OnClick", function() M.RemoveContact(row.contactName) end)
 
-    row:SetScript("OnClick", function() LoadIntoEditor(row.contactName, row.class) end)
+    row:SetScript("OnClick", function() LoadIntoEditor(row.contactName, row.class, true) end)
     row:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(M.Colorize(self.contactName, self.class))
@@ -202,6 +232,9 @@ local function RefreshList()
         row:Show()
     end
     for i = #list + 1, #rows do rows[i]:Hide() end
+    -- The pen pal being edited was removed, so the form is adding a new one again.
+    if editingName and not M.HasContact(editingName) then editingName = nil end
+    UpdateEditMode()
     scrollChild:SetHeight(math.max(1, #list * ROW_HEIGHT))
     emptyText:SetShown(#list == 0)
 end
@@ -254,13 +287,13 @@ local function CreateOptions()
     foundText:SetWordWrap(false)
 
     local saveY = -(34 + 18 + 38 + pickerHeight + 34)
-    local save = Button(frame, "Save", 90)
-    save:SetPoint("TOPRIGHT", -16, saveY)
-    save:SetScript("OnClick", SaveFromEditor)
+    saveButton = Button(frame, "Save", 90)
+    saveButton:SetPoint("TOPRIGHT", -16, saveY)
+    saveButton:SetScript("OnClick", SaveFromEditor)
 
-    local clear = Button(frame, "Clear", 70)
-    clear:SetPoint("RIGHT", save, "LEFT", -6, 0)
-    clear:SetScript("OnClick", function() LoadIntoEditor(nil, nil) end)
+    clearButton = Button(frame, "Clear", 70)
+    clearButton:SetPoint("RIGHT", saveButton, "LEFT", -6, 0)
+    clearButton:SetScript("OnClick", function() LoadIntoEditor(nil, nil) end)
 
     -- Settings
     autoAddCheck = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
@@ -298,7 +331,7 @@ function M.OpenOptions(prefillName, besideMail)
     autoAddCheck:SetChecked(M.db.autoAddSelf)
     if prefillName then
         local existing = M.GetContact(prefillName)
-        LoadIntoEditor(prefillName, existing and existing.class)
+        LoadIntoEditor(existing and existing.name or prefillName, existing and existing.class, existing ~= nil)
         if not (existing and existing.class) then DetectClass() end
     elseif besideMail then
         LoadIntoEditor(nil, nil)

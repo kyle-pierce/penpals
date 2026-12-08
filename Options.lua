@@ -48,8 +48,6 @@ local function Label(parent, text, template)
     return fs
 end
 
-local HAS_SETTINGS_PANEL = Settings and Settings.RegisterCanvasLayoutCategory and true or false
-
 local function Button(parent, text, width)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
     b:SetSize(width or 90, 22)
@@ -233,7 +231,7 @@ end)
 -- Entry in the game's AddOns settings
 ---------------------------------------------------------------------------
 
-if HAS_SETTINGS_PANEL then
+if Settings and Settings.RegisterCanvasLayoutCategory then
     local panel = CreateFrame("Frame")
     local title = Label(panel, "Penpals", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 16, -16)

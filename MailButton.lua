@@ -17,8 +17,10 @@ local function BuildMenu(_, root)
     local typed = M.NormalizeName(SendMailNameEditBox:GetText())
     local prefill = typed and not M.HasContact(typed) and typed or nil
     root:CreateButton("|TInterface\\Buttons\\UI-PlusButton-Up:14:14:0:0|t |cffffd100Add pen pal...|r", function()
-        M.OpenOptions(prefill, true)
+        -- You add someone at the mailbox to write to them, so they go straight into To:.
+        M.ShowAddPopup(prefill, FillRecipient)
     end)
+    root:CreateButton("|cffffd100Manage pen pals...|r", function() M.OpenOptions(nil, true) end)
     root:CreateDivider()
 
     local list = M.GetContacts(true)

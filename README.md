@@ -19,9 +19,9 @@ then shows as `@project-version@` because only release zips have it filled in.
 ## Use
 
 - At a mailbox, click the arrow next to **To:** and pick a name.
-- **Add pen pal...** at the top of that list asks for a name, saves it and puts it in **To:**. If
-  you've already typed a name in **To:** that isn't saved, it's filled in for you. **Manage pen
-  pals...** opens the Penpals window beside the mailbox.
+- **Add pen pal...** at the bottom of that list asks for a name and, optionally, a class, then
+  saves it and puts it in **To:**. If you've already typed a name in **To:** that isn't saved, it's
+  filled in for you. **Manage pen pals...** opens the Penpals window beside the mailbox.
 - `/penpals` (or Options → AddOns → Penpals) opens the list: type a full name (first name and
   surname, e.g. `Stuper Bonkbolt`) and **Save**. **Use target** fills in the name and class of the
   player you have targeted.

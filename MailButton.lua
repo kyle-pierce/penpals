@@ -15,22 +15,23 @@ end
 local function BuildMenu(_, root)
     root:CreateTitle("Send to")
 
-    -- An unsaved name already typed in To: is carried into the new pen pal form.
-    local typed = M.NormalizeName(SendMailNameEditBox:GetText())
-    local prefill = typed and not M.HasContact(typed) and typed or nil
-    root:CreateButton("|TInterface\\Buttons\\UI-PlusButton-Up:14:14:0:0|t |cffffd100Add pen pal...|r", function()
-        -- You add someone at the mailbox to write to them, so they go straight into To:.
-        M.ShowAddPopup(prefill, FillRecipient)
-    end)
-    root:CreateButton("|cffffd100Manage pen pals...|r", function() M.OpenOptions(nil, true) end)
-    root:CreateDivider()
-
+    -- Picking someone to write to is why the menu is open, so the pen pals come first.
     local list = M.GetContacts(true)
     if #list > 20 and root.SetScrollMode then root:SetScrollMode(21 * 20) end
     for _, c in ipairs(list) do
         local name = c.name
         root:CreateButton(M.Colorize(name, c.class), function() FillRecipient(name) end)
     end
+    if #list > 0 then root:CreateDivider() end
+
+    -- An unsaved name already typed in To: is carried into the new pen pal popup.
+    local typed = M.NormalizeName(SendMailNameEditBox:GetText())
+    local prefill = typed and not M.HasContact(typed) and typed or nil
+    root:CreateButton("Add pen pal...", function()
+        -- You add someone at the mailbox to write to them, so they go straight into To:.
+        M.ShowAddPopup(prefill, FillRecipient)
+    end)
+    root:CreateButton("Manage pen pals...", function() M.OpenOptions(nil, true) end)
 end
 
 function ns.SetupMailButton()

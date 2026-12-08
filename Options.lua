@@ -11,7 +11,7 @@ local frame, nameBox, classNameText, foundText, autoAddCheck, scrollChild, empty
 local selectedClass
 local editingName -- the saved name being edited, or nil when adding someone new
 local pickedByHand = false -- a class chosen by clicking is never replaced by detection
-local classButtons = {}
+local classPicker
 local rows = {}
 
 local function MakeDraggable(f)
@@ -41,13 +41,7 @@ end
 ---------------------------------------------------------------------------
 
 local function UpdateClassButtons()
-    for _, b in ipairs(classButtons) do
-        local isSelected = b.token == selectedClass
-        b.selected:SetShown(isSelected)
-        -- Dim the others only once a choice exists, so the full set reads clearly at first.
-        b.icon:SetDesaturated(selectedClass ~= nil and not isSelected)
-        b.icon:SetAlpha((selectedClass == nil or isSelected) and 1 or 0.5)
-    end
+    classPicker:SetSelected(selectedClass)
     if selectedClass then
         classNameText:SetText(M.Colorize(M.ClassName(selectedClass) or selectedClass, selectedClass))
     else
@@ -58,47 +52,6 @@ end
 local function SetSelectedClass(token)
     selectedClass = token
     if frame then UpdateClassButtons() end
-end
-
-local function CreateClassPicker(anchor)
-    for i, c in ipairs(M.GetClasses()) do
-        local b = CreateFrame("Button", nil, frame)
-        b:SetSize(ICON_SIZE, ICON_SIZE)
-        local col, line = (i - 1) % ICONS_PER_ROW, math.floor((i - 1) / ICONS_PER_ROW)
-        b:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", col * (ICON_SIZE + ICON_GAP), -6 - line * (ICON_SIZE + ICON_GAP))
-        b.token = c.token
-
-        b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetAllPoints()
-        M.SetClassIcon(b.icon, c.token)
-
-        b.selected = b:CreateTexture(nil, "OVERLAY")
-        b.selected:SetTexture("Interface\\Buttons\\CheckButtonHilight")
-        b.selected:SetBlendMode("ADD")
-        b.selected:SetPoint("TOPLEFT", -4, 4)
-        b.selected:SetPoint("BOTTOMRIGHT", 4, -4)
-        b.selected:Hide()
-
-        b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-        b:SetScript("OnClick", function()
-            -- Clicking the chosen class again clears it, since the class is optional.
-            local token = selectedClass ~= c.token and c.token or nil
-            pickedByHand = token ~= nil
-            foundText:SetText("")
-            SetSelectedClass(token)
-        end)
-        b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(M.Colorize(c.name, c.token))
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", GameTooltip_Hide)
-
-        classButtons[i] = b
-    end
-
-    local lines = math.ceil(#classButtons / ICONS_PER_ROW)
-    return lines * (ICON_SIZE + ICON_GAP) + 6
 end
 
 ---------------------------------------------------------------------------
@@ -284,7 +237,16 @@ local function CreateOptions()
     classNameText = Label(frame, "", "GameFontHighlight")
     classNameText:SetPoint("LEFT", classLabel, "RIGHT", 6, 0)
 
-    local pickerHeight = CreateClassPicker(classLabel)
+    classPicker = M.CreateClassPicker(frame, {
+        size = ICON_SIZE, gap = ICON_GAP, perRow = ICONS_PER_ROW,
+        onPick = function(token)
+            pickedByHand = token ~= nil
+            foundText:SetText("")
+            SetSelectedClass(token)
+        end,
+    })
+    classPicker:SetPoint("TOPLEFT", classLabel, "BOTTOMLEFT", 0, -6)
+    local pickerHeight = math.ceil(#M.GetClasses() / ICONS_PER_ROW) * (ICON_SIZE + ICON_GAP) + 6
 
     foundText = Label(frame, "", "GameFontHighlightSmall")
     foundText:SetPoint("TOPLEFT", classLabel, "BOTTOMLEFT", 0, -(pickerHeight + 4))

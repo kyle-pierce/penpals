@@ -6,8 +6,9 @@ local ROW_HEIGHT = 24
 local FRAME_WIDTH, FRAME_HEIGHT = 338, 440
 local PORTRAIT = "Interface\\Icons\\INV_Letter_15"
 
-local frame, scrollChild, emptyText
-local listWidth
+local frame, scroll, scrollChild, emptyText
+local listWidth -- row width with the scroll bar showing
+local rowWidth -- current row width: wider while the scroll bar is hidden
 local rows = {}
 
 local function MakeDraggable(f)
@@ -89,7 +90,7 @@ local function GetRow(i)
     if row then return row end
 
     row = CreateFrame("Button", nil, scrollChild)
-    row:SetSize(listWidth, ROW_HEIGHT)
+    row:SetSize(rowWidth, ROW_HEIGHT)
     row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
     row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 
@@ -124,6 +125,25 @@ local function GetRow(i)
     return row
 end
 
+-- The scroll frame's right inset, without and with room for the scroll bar.
+local LIST_INSET = 4
+local SCROLLBAR_SPACE = 22
+
+-- Like the game's own lists, the scroll bar only shows when there's something to scroll.
+-- When it hides, the list takes its space so row highlights reach the edge.
+local function UpdateScrollBar(yrange)
+    local bar = scroll.ScrollBar
+    if not bar then return end
+    -- The template floors the range before setting the bar, so a fraction of a pixel isn't scrollable.
+    local scrolls = math.floor(yrange or 0) > 0
+    bar:SetShown(scrolls)
+    local right = LIST_INSET + (scrolls and SCROLLBAR_SPACE or 0)
+    scroll:SetPoint("BOTTOMRIGHT", scroll.inset, "BOTTOMRIGHT", -right, LIST_INSET)
+    rowWidth = scrolls and listWidth or listWidth + SCROLLBAR_SPACE
+    scrollChild:SetWidth(rowWidth)
+    for _, row in ipairs(rows) do row:SetWidth(rowWidth) end
+end
+
 local function RefreshList()
     if not frame then return end
     local list = M.GetContacts(false)
@@ -136,7 +156,10 @@ local function RefreshList()
         else
             row.icon:Hide()
         end
-        row.nameText:SetText(M.Colorize(c.name, c.class))
+        local text = M.Colorize(c.name, c.class)
+        -- The To: menu leaves out the character you're on, so say which one it is here.
+        if M.IsCurrentCharacter(c.name) then text = text .. " |cff808080(this character)|r" end
+        row.nameText:SetText(text)
         row:Show()
     end
     for i = #list + 1, #rows do rows[i]:Hide() end
@@ -183,15 +206,21 @@ local function CreateOptions()
         add:SetPoint("BOTTOMLEFT", 10, 10)
     end
 
-    local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", inset, "TOPLEFT", 4, -4)
-    scroll:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -26, 4)
+    scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+    scroll.inset = inset
+    scroll:SetPoint("TOPLEFT", inset, "TOPLEFT", LIST_INSET, -LIST_INSET)
+    scroll:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -(LIST_INSET + SCROLLBAR_SPACE), LIST_INSET)
 
     -- The window's width is fixed, so the rows' width can be worked out from the anchors above.
-    listWidth = FRAME_WIDTH - (portraitFrame and 10 or 14) - 30
+    listWidth = FRAME_WIDTH - (portraitFrame and 10 or 14) - 2 * LIST_INSET - SCROLLBAR_SPACE
+    rowWidth = listWidth
     scrollChild = CreateFrame("Frame", nil, scroll)
     scrollChild:SetSize(listWidth, 1)
     scroll:SetScrollChild(scrollChild)
+    -- Fires whenever the list or the window's height changes. It never fires while everything
+    -- fits from the start, so begin with the bar hidden.
+    scroll:HookScript("OnScrollRangeChanged", function(_, _, yrange) UpdateScrollBar(yrange) end)
+    UpdateScrollBar(0)
 
     emptyText = frame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     emptyText:SetPoint("TOPLEFT", inset, "TOPLEFT", 16, -20)
@@ -235,7 +264,7 @@ if Settings and Settings.RegisterCanvasLayoutCategory then
     local panel = CreateFrame("Frame")
     local title = Label(panel, "Penpals", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 16, -16)
-    local desc = Label(panel, "Manage saved mail recipients. You can also type /penpals.", "GameFontHighlight")
+    local desc = Label(panel, "Keep the people you write to as pen pals. You can also type /penpals.", "GameFontHighlight")
     desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
     local open = Button(panel, "Open Penpals", 140)
     open:SetPoint("TOPLEFT", desc, "BOTTOMLEFT", 0, -12)
@@ -250,7 +279,7 @@ if Settings and Settings.RegisterCanvasLayoutCategory then
     local autoAddLabel = autoAdd.Text or Label(autoAdd, "", "GameFontHighlight")
     autoAddLabel:ClearAllPoints()
     autoAddLabel:SetPoint("LEFT", autoAdd, "RIGHT", 2, 0)
-    autoAddLabel:SetText("Add characters I log in on automatically")
+    autoAddLabel:SetText("Add my characters as pen pals when I log in")
     autoAdd:SetScript("OnClick", function(self) M.db.autoAddSelf = self:GetChecked() end)
     autoAdd:SetPoint("TOPLEFT", open, "BOTTOMLEFT", -4, -16)
     panel:SetScript("OnShow", function() autoAdd:SetChecked(M.db.autoAddSelf) end)

@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Penpals
-## Notes: A quick recipient list for the mailbox, with names colored by class.
+## Notes: Your pen pals at the mailbox, with names colored by class.
 ## Version: @project-version@
 ## SavedVariables: PenpalsDB
 ## X-Curse-Project-ID: 1856836

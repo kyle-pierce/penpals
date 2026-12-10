@@ -14,7 +14,8 @@ local onAdded
 local editingName -- the saved name being edited, or nil when adding someone new
 local owner -- the frame the popup was opened from; it closes with it
 local hookedOwners = {}
-local pickedByHand = false -- a class chosen by clicking is never replaced by detection
+-- A class chosen by clicking isn't replaced while typing. Once Penpals sees the character, the game's class wins.
+local pickedByHand = false
 local detectedSource -- where the shown class came from, e.g. "Guildmate"
 
 local function Gray(text) return "|cff808080" .. text .. "|r" end
@@ -29,6 +30,8 @@ local function UpdateStatus()
     local name = M.NormalizeName(nameBox:GetText())
     local token = picker:GetSelected()
     local conflict = RenameConflict(name)
+    local gameToken, source
+    if name and pickedByHand then gameToken, source = M.FindClass(name) end
     local status
     if not name then
         status = Gray("First name and surname")
@@ -36,6 +39,10 @@ local function UpdateStatus()
         status = Gray(conflict.name .. " is already a pen pal")
     elseif not editingName and M.HasContact(name) then
         status = Gray("Already a pen pal")
+    elseif gameToken and pickedByHand and gameToken ~= token then
+        -- Saving keeps the game's class, so say so instead of letting the pick look like it stuck.
+        status = Gray("Saved as ") .. M.Colorize(M.ClassName(gameToken) or gameToken, gameToken)
+            .. " " .. Gray("(" .. source .. ")")
     elseif token then
         status = M.Colorize(M.ClassName(token) or token, token)
         if detectedSource then status = status .. " " .. Gray("(" .. detectedSource .. ")") end

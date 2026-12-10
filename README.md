@@ -28,7 +28,13 @@ then shows as `@project-version@` because only release zips have it filled in.
 - The class is optional. Penpals looks the name up in your target, group, guild and friends lists
   and picks the class when it finds them. Otherwise click a class icon, or leave it blank: the class
   is filled in and saved the first time Penpals sees that character. A class you pick yourself is
-  never changed.
+  kept until Penpals sees that character, then the game's class is used.
+- Penpals checks that each pen pal is a real character. Someone you add by name shows in a quieter
+  color until Penpals sees them: logged in on, targeted, nearby, in your group, guild, friends or
+  /who, talking in chat, or receiving your mail. If mail to a name bounces because no one has it,
+  the name turns gray with a warning icon so you can fix the spelling. Right-click a pen pal who
+  hasn't been seen for **Look for them online**.
+- Pen pals belong to the ruleset you added them on, and only show on characters of that ruleset.
 - Characters you log in on are added as pen pals automatically. Turn this off in Esc → Options → AddOns → Penpals.
   The Penpals window marks the character you're playing with *(this character)*; the **To:** list
   leaves it out, since you can't mail yourself.

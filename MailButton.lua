@@ -20,7 +20,7 @@ local function BuildMenu(_, root)
     if #list > 20 and root.SetScrollMode then root:SetScrollMode(21 * 20) end
     for _, c in ipairs(list) do
         local name = c.name
-        root:CreateButton(M.Colorize(name, c.class), function() FillRecipient(name) end)
+        root:CreateButton(M.FormatName(name, c.class, c.state), function() FillRecipient(name) end)
     end
     if #list > 0 then root:CreateDivider() end
 

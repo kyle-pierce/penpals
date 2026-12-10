@@ -76,13 +76,45 @@ local function RemoveWithNotice(name)
 end
 
 local function ShowRowMenu(row)
-    local name, class = row.contactName, row.class
+    local name, class, state = row.contactName, row.class, row.state
     GameTooltip:Hide()
     MenuUtil.CreateContextMenu(row, function(_, root)
-        root:CreateTitle(M.Colorize(name, class))
+        root:CreateTitle(M.FormatName(name, class, state))
         root:CreateButton("Edit", function() EditContact(name) end)
+        if state ~= "verified" then
+            root:CreateButton("Look for them online", function() M.LookOnline(name) end)
+        end
         root:CreateButton("Remove", function() RemoveWithNotice(name) end)
     end)
+end
+
+local function DaysAgo(t)
+    local days = math.floor((time() - t) / 86400)
+    if days < 1 then return "Seen today" end
+    if days == 1 then return "Last seen yesterday" end
+    return "Last seen " .. days .. " days ago"
+end
+
+local function ShortDate(t)
+    return date("%b ", t) .. tonumber(date("%d", t))
+end
+
+local function ShowRowTooltip(row)
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    GameTooltip:SetText(M.FormatName(row.contactName, row.class, row.state))
+    if row.class then GameTooltip:AddLine(M.ClassName(row.class), 1, 1, 1) end
+    if row.state == "notfound" then
+        GameTooltip:AddLine("Mail to this name bounced on " .. ShortDate(row.notFound) .. ".", 1, 0.1, 0.1)
+        GameTooltip:AddLine("Check the spelling. Click to edit.", 0.7, 0.7, 0.7)
+    elseif row.state == "unseen" then
+        GameTooltip:AddLine("Not seen yet", 1, 1, 1)
+        GameTooltip:AddLine("Penpals confirms them the first time they're online near you, or when your mail reaches them.", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine("Click to edit. Right-click for more.", 0.7, 0.7, 0.7)
+    else
+        if row.seenAt then GameTooltip:AddLine(DaysAgo(row.seenAt), 0.7, 0.7, 0.7) end
+        GameTooltip:AddLine("Click to edit. Right-click for more.", 0.7, 0.7, 0.7)
+    end
+    GameTooltip:Show()
 end
 
 local function GetRow(i)
@@ -98,9 +130,16 @@ local function GetRow(i)
     row.icon:SetSize(18, 18)
     row.icon:SetPoint("LEFT", 4, 0)
 
+    -- Only a name the game has rejected gets an icon; everything else stays a plain row.
+    row.alert = row:CreateTexture(nil, "ARTWORK")
+    row.alert:SetSize(14, 14)
+    row.alert:SetPoint("RIGHT", -6, 0)
+    row.alert:SetTexture("Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew")
+    row.alert:Hide()
+
     row.nameText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     row.nameText:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
-    row.nameText:SetPoint("RIGHT", -6, 0)
+    row.nameText:SetPoint("RIGHT", row.alert, "LEFT", -4, 0)
     row.nameText:SetJustifyH("LEFT")
 
     -- Like the Friends list: rows stay clean and the actions live in a right-click menu.
@@ -112,13 +151,7 @@ local function GetRow(i)
             EditContact(self.contactName)
         end
     end)
-    row:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(M.Colorize(self.contactName, self.class))
-        if self.class then GameTooltip:AddLine(M.ClassName(self.class), 1, 1, 1) end
-        GameTooltip:AddLine("Click to edit. Right-click for more.", 0.7, 0.7, 0.7)
-        GameTooltip:Show()
-    end)
+    row:SetScript("OnEnter", ShowRowTooltip)
     row:SetScript("OnLeave", GameTooltip_Hide)
 
     rows[i] = row
@@ -149,14 +182,19 @@ local function RefreshList()
     local list = M.GetContacts(false)
     for i, c in ipairs(list) do
         local row = GetRow(i)
-        row.contactName, row.class = c.name, c.class
+        row.contactName, row.class, row.state = c.name, c.class, c.state
+        row.seenAt, row.notFound = c.seenAt, c.notFound
         if c.class then
             M.SetClassIcon(row.icon, c.class)
+            -- The icon quiets down with the name: dimmed until verified, gray once mail bounced.
+            row.icon:SetDesaturated(c.state == "notfound")
+            row.icon:SetAlpha(c.state == "verified" and 1 or 0.6)
             row.icon:Show()
         else
             row.icon:Hide()
         end
-        local text = M.Colorize(c.name, c.class)
+        row.alert:SetShown(c.state == "notfound")
+        local text = M.FormatName(c.name, c.class, c.state)
         -- The To: menu leaves out the character you're on, so say which one it is here.
         if M.IsCurrentCharacter(c.name) then text = text .. " |cff808080(this character)|r" end
         row.nameText:SetText(text)

@@ -40,7 +40,7 @@ local function UpdateStatus()
         status = M.Colorize(M.ClassName(token) or token, token)
         if detectedSource then status = status .. " " .. Gray("(" .. detectedSource .. ")") end
     else
-        status = Gray("Not found nearby. Pick a class if you know it.")
+        status = Gray("Not seen yet. Penpals checks when they're online.")
     end
     statusText:SetText(status)
     addButton:SetEnabled(name ~= nil and conflict == nil)
@@ -73,6 +73,7 @@ local function Accept()
         if existing and existing.name:lower() ~= name:lower() then M.RemoveContact(existing.name) end
         local token = picker:GetSelected() or (existing and existing.class)
         M.SetContact(name, token)
+        M.VerifyIfKnown(name)
         popup:Hide()
         return
     end
@@ -83,6 +84,8 @@ local function Accept()
         -- With no class, it's filled in later once Penpals sees them (target, group, guild or friends).
         M.SetContact(name, token)
     end
+    -- Someone the game already knows (target, group, guild, friends) is saved verified.
+    M.VerifyIfKnown(name)
     local callback = onAdded
     popup:Hide()
     if callback then callback(name) end

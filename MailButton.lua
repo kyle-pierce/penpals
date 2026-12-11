@@ -20,7 +20,15 @@ local function BuildMenu(_, root)
     if #list > 20 and root.SetScrollMode then root:SetScrollMode(21 * 20) end
     for _, c in ipairs(list) do
         local name = c.name
-        root:CreateButton(M.FormatName(name, c.class, c.state), function() FillRecipient(name) end)
+        local text = M.FormatName(name, c.class, c.state)
+        local item = root:CreateButton(text, function() FillRecipient(name) end)
+        -- A note is a reminder of who they are, so it shows when you hover them here too.
+        if c.note and item and item.SetTooltip then
+            item:SetTooltip(function(tooltip)
+                tooltip:SetText(text)
+                M.AddNoteLine(tooltip, c.note)
+            end)
+        end
     end
     if #list > 0 then root:CreateDivider() end
 

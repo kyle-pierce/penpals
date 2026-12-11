@@ -7,7 +7,7 @@ local DEFAULTS = {
     schema = 4,
     autoAddSelf = true,
     -- ["first surname"] = { name = "First Surname", class = "MAGE", verified = time, seenAt = time,
-    --                       notFound = time, ruleset = "..." }; all but name optional.
+    --                       notFound = time, ruleset = "...", note = "..." }; all but name optional.
     contacts = {},
 }
 
@@ -186,8 +186,23 @@ function M.SetContact(name, classToken)
     local info = { name = name, class = classToken }
     if old then
         info.verified, info.seenAt, info.notFound, info.ruleset = old.verified, old.seenAt, old.notFound, old.ruleset
+        info.note = old.note
     end
     Place(info, oldKey)
+    Changed()
+end
+
+-- Notes are short, like the Friends list's. The note popup holds them to this many letters.
+M.NOTE_MAX = 48
+
+-- Saves a pen pal's note; an empty one clears it.
+function M.SetNote(name, note)
+    local info = Lookup(name)
+    if not info then return end
+    note = type(note) == "string" and trim(note):gsub("%s+", " ") or ""
+    if note == "" then note = nil end
+    if info.note == note then return end
+    info.note = note
     Changed()
 end
 
@@ -211,14 +226,14 @@ function M.GetState(info)
     return "unseen"
 end
 
--- Sorted array of { name, class, state, seenAt, notFound }.
+-- Sorted array of { name, class, state, seenAt, notFound, note }.
 function M.GetContacts(excludeCurrent)
     local list = {}
     for _, info in pairs(M.db.contacts) do
         if Shows(info) and not (excludeCurrent and M.IsCurrentCharacter(info.name)) then
             list[#list + 1] = {
                 name = info.name, class = info.class, state = M.GetState(info),
-                seenAt = info.seenAt, notFound = info.notFound,
+                seenAt = info.seenAt, notFound = info.notFound, note = info.note,
             }
         end
     end

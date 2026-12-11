@@ -77,9 +77,12 @@ local function Accept()
     if editingName then
         -- A rename replaces the old entry and keeps its class. A change of case keeps the same entry.
         existing = existing or M.GetContact(editingName)
-        if existing and existing.name:lower() ~= name:lower() then M.RemoveContact(existing.name) end
+        local renamed = existing and existing.name:lower() ~= name:lower()
+        if renamed then M.RemoveContact(existing.name) end
         local token = picker:GetSelected() or (existing and existing.class)
         M.SetContact(name, token)
+        -- A note is about the person, so it stays when you fix their spelling.
+        if renamed then M.SetNote(name, existing.note) end
         M.VerifyIfKnown(name)
         popup:Hide()
         return

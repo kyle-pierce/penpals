@@ -81,6 +81,7 @@ local function ShowRowMenu(row)
     MenuUtil.CreateContextMenu(row, function(_, root)
         root:CreateTitle(M.FormatName(name, class, state))
         root:CreateButton("Edit", function() EditContact(name) end)
+        root:CreateButton("Set note", function() M.ShowNotePopup(name) end)
         if state ~= "verified" then
             root:CreateButton("Look for them online", function() M.LookOnline(name) end)
         end
@@ -103,6 +104,7 @@ local function ShowRowTooltip(row)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:SetText(M.FormatName(row.contactName, row.class, row.state))
     if row.class then GameTooltip:AddLine(M.ClassName(row.class), 1, 1, 1) end
+    M.AddNoteLine(GameTooltip, row.note)
     if row.state == "notfound" then
         GameTooltip:AddLine("Mail to this name bounced on " .. ShortDate(row.notFound) .. ".", 1, 0.1, 0.1)
         GameTooltip:AddLine("Check the spelling. Click to edit.", 0.7, 0.7, 0.7)
@@ -183,7 +185,7 @@ local function RefreshList()
     for i, c in ipairs(list) do
         local row = GetRow(i)
         row.contactName, row.class, row.state = c.name, c.class, c.state
-        row.seenAt, row.notFound = c.seenAt, c.notFound
+        row.seenAt, row.notFound, row.note = c.seenAt, c.notFound, c.note
         if c.class then
             M.SetClassIcon(row.icon, c.class)
             -- The icon quiets down with the name: dimmed until verified, gray once mail bounced.

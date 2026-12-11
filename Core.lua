@@ -584,6 +584,7 @@ events:SetScript("OnEvent", function(_, event, ...)
         return
     elseif event == "MAIL_SHOW" then
         if ns.SetupMailButton then ns.SetupMailButton() end
+        if ns.SetupMailAutocomplete then ns.SetupMailAutocomplete() end
         M.CheckSightings()
     elseif isChat[event] then
         local sender, guid = select(2, ...), select(12, ...)

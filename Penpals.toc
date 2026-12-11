@@ -11,4 +11,5 @@ Ruleset.lua
 ClassPicker.lua
 AddPopup.lua
 MailButton.lua
+MailAutocomplete.lua
 Options.lua

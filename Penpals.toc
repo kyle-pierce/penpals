@@ -7,6 +7,7 @@
 ## IconTexture: Interface\Icons\INV_Letter_15
 
 Core.lua
+Ruleset.lua
 ClassPicker.lua
 AddPopup.lua
 MailButton.lua

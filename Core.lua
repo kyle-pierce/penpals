@@ -4,9 +4,11 @@ local M = {}
 ns.M = M
 
 local DEFAULTS = {
-    schema = 3,
+    schema = 4,
     autoAddSelf = true,
-    contacts = {}, -- ["first surname"] = { name = "First Surname", class = "MAGE" }
+    -- ["first surname"] = { name = "First Surname", class = "MAGE", verified = time, seenAt = time,
+    --                       notFound = time, ruleset = "..." }; all but name optional.
+    contacts = {},
 }
 
 local listeners = {}
@@ -24,9 +26,10 @@ end
 ---------------------------------------------------------------------------
 
 -- Forever names are "First Surname"; casing is kept as typed since the game matches either way.
+-- Rosters and chat can write them "First-Surname", and names never contain a hyphen, so it's a space.
 function M.NormalizeName(input)
     if type(input) ~= "string" then return nil end
-    input = trim(input):gsub("%s+", " ")
+    input = trim((input:gsub("%-", " "))):gsub("%s+", " ")
     if input == "" then return nil end
     return input
 end
@@ -114,21 +117,83 @@ local function Changed()
     for _, fn in ipairs(listeners) do fn() end
 end
 
+---------------------------------------------------------------------------
+-- Scopes: optional rules another file adds (Ruleset.lua keeps each ruleset's pen pals apart).
+-- scope.Tag(info) runs when a pen pal is saved or seen; scope.Shows(info) says if it belongs here.
+-- scope.Key(key, info) extends the storage key, so two scopes can each keep someone with the same
+-- name; info is nil when looking up in the current scope.
+-- A pen pal a scope hides is treated as not saved at all, so nothing here can see or change it.
+---------------------------------------------------------------------------
+
+local scopes = {}
+
+function M.AddScope(scope)
+    scopes[#scopes + 1] = scope
+end
+
+local function Tag(info)
+    for _, scope in ipairs(scopes) do
+        if scope.Tag then scope.Tag(info) end
+    end
+end
+
+local function Shows(info)
+    for _, scope in ipairs(scopes) do
+        if scope.Shows and not scope.Shows(info) then return false end
+    end
+    return true
+end
+
+local function StoreKey(name, info)
+    local key = KeyFor(name)
+    for _, scope in ipairs(scopes) do
+        if scope.Key then key = scope.Key(key, info) end
+    end
+    return key
+end
+
+-- Returns the pen pal saved here under this name, and where it's stored. A pen pal a scope hasn't
+-- tagged yet (saved before the scope existed) is stored under the plain name.
+local function Lookup(name)
+    if not name then return nil end
+    for _, key in ipairs({ StoreKey(name), KeyFor(name) }) do
+        local info = M.db.contacts[key]
+        if info and Shows(info) then return info, key end
+    end
+    return nil
+end
+
+-- Tags a pen pal and moves it to the key its tags call for.
+local function Place(info, oldKey)
+    Tag(info)
+    local key = StoreKey(info.name, info)
+    if oldKey and oldKey ~= key then M.db.contacts[oldKey] = nil end
+    M.db.contacts[key] = info
+end
+
 function M.HasContact(name)
-    return M.db.contacts[KeyFor(name)] ~= nil
+    return Lookup(name) ~= nil
 end
 
 function M.GetContact(name)
-    return M.db.contacts[KeyFor(name)]
+    return Lookup(name)
 end
 
+-- Saving the same name again (a new class, a change of case) keeps what Penpals has seen of them.
+-- A different name starts over: the old name's sightings say nothing about the new one.
 function M.SetContact(name, classToken)
-    M.db.contacts[KeyFor(name)] = { name = name, class = classToken }
+    local old, oldKey = Lookup(name)
+    local info = { name = name, class = classToken }
+    if old then
+        info.verified, info.seenAt, info.notFound, info.ruleset = old.verified, old.seenAt, old.notFound, old.ruleset
+    end
+    Place(info, oldKey)
     Changed()
 end
 
 function M.RemoveContact(name)
-    M.db.contacts[KeyFor(name)] = nil
+    local _, key = Lookup(name)
+    if key then M.db.contacts[key] = nil end
     Changed()
 end
 
@@ -138,16 +203,41 @@ function M.IsCurrentCharacter(name)
     return me ~= nil and KeyFor(me) == KeyFor(name)
 end
 
--- Sorted array of { name = "First Surname", class = "TOKEN" }.
+-- "verified" once the game has shown the name is real, "notfound" after mail to it bounced,
+-- otherwise "unseen". A pen pal is never un-verified on its own: not seeing someone proves nothing.
+function M.GetState(info)
+    if info.notFound then return "notfound" end
+    if info.verified then return "verified" end
+    return "unseen"
+end
+
+-- Sorted array of { name, class, state, seenAt, notFound }.
 function M.GetContacts(excludeCurrent)
     local list = {}
     for _, info in pairs(M.db.contacts) do
-        if not (excludeCurrent and M.IsCurrentCharacter(info.name)) then
-            list[#list + 1] = { name = info.name, class = info.class }
+        if Shows(info) and not (excludeCurrent and M.IsCurrentCharacter(info.name)) then
+            list[#list + 1] = {
+                name = info.name, class = info.class, state = M.GetState(info),
+                seenAt = info.seenAt, notFound = info.notFound,
+            }
         end
     end
     table.sort(list, function(a, b) return a.name:lower() < b.name:lower() end)
     return list
+end
+
+-- A pen pal's name as both lists show it: class colored once verified, muted until then,
+-- gray once mail to it bounced.
+local MUTED_GRAY = 0.5
+function M.FormatName(text, token, state)
+    if state == "notfound" then return "|cff808080" .. text .. "|r" end
+    if state == "verified" then return M.Colorize(text, token) end
+    local c = M.ClassColor(token)
+    local r, g, b = 1, 1, 1
+    if c then r, g, b = c.r, c.g, c.b end
+    -- Halfway to gray: still reads as the class, but quieter, like an offline friend.
+    local function mix(v) return math.floor(((v + MUTED_GRAY) / 2) * 255 + 0.5) end
+    return string.format("|cff%02x%02x%02x%s|r", mix(r), mix(g), mix(b), text)
 end
 
 ---------------------------------------------------------------------------
@@ -170,18 +260,28 @@ local function TokenFromClassID(classID)
     return token
 end
 
--- Roster names may come as "First Surname" or "First-Surname"; both match the same key.
-local function Report(found, name, token, source)
-    if type(name) ~= "string" or name == "" or not token then return end
-    for _, key in ipairs({ KeyFor(name), KeyFor((name:gsub("%-", " "))) }) do
-        if not found[key] then found[key] = { class = token, source = source } end
+-- Roster and chat names may come as "First Surname" or "First-Surname"; both are the same character.
+local function PlainName(name)
+    return M.NormalizeName(name)
+end
+
+-- found[key] = { name, class, source, online }. The first report of a name wins.
+-- online: the source shows them playing right now, not just on a roster.
+local function Report(found, name, token, source, online)
+    name = PlainName(name)
+    if not name then return end
+    local key = KeyFor(name)
+    if not found[key] then
+        found[key] = { name = name, class = token, source = source, online = online }
+    elseif online then
+        found[key].online = true
     end
 end
 
 local function ScanUnit(found, unit, source)
     if UnitExists(unit) and UnitIsPlayer(unit) then
         local _, token = UnitClass(unit)
-        Report(found, M.UnitFullName(unit), token, source)
+        Report(found, M.UnitFullName(unit), token, source, true)
     end
 end
 
@@ -199,8 +299,8 @@ local function ScanGuild(found)
     if not (IsInGuild and IsInGuild()) then return end
     if GetNumGuildMembers and GetGuildRosterInfo then
         for i = 1, GetNumGuildMembers() do
-            local name, _, _, _, _, _, _, _, _, _, token = GetGuildRosterInfo(i)
-            Report(found, name, token, "Guildmate")
+            local name, _, _, _, _, _, _, _, online, _, token = GetGuildRosterInfo(i)
+            Report(found, name, token, "Guildmate", online and true or false)
         end
     end
     -- The roster above can skip offline members; the guild club list includes them.
@@ -208,7 +308,7 @@ local function ScanGuild(found)
         local clubId = C_Club.GetGuildClubId()
         for _, memberId in ipairs(clubId and C_Club.GetClubMembers(clubId) or {}) do
             local info = C_Club.GetMemberInfo(clubId, memberId)
-            if info then Report(found, info.name, TokenFromClassID(info.classID), "Guildmate") end
+            if info then Report(found, info.name, TokenFromClassID(info.classID), "Guildmate", false) end
         end
     end
 end
@@ -217,17 +317,28 @@ local function ScanFriends(found)
     if C_FriendList and C_FriendList.GetNumFriends and C_FriendList.GetFriendInfoByIndex then
         for i = 1, C_FriendList.GetNumFriends() do
             local info = C_FriendList.GetFriendInfoByIndex(i)
-            if info then Report(found, info.name, TokenFromLocalized(info.className), "Friend") end
+            if info then Report(found, info.name, TokenFromLocalized(info.className), "Friend", info.connected and true or false) end
         end
     end
     if BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendAccountInfo then
         for i = 1, BNGetNumFriends() do
             local account = C_BattleNet.GetFriendAccountInfo(i)
             local game = account and account.gameAccountInfo
-            if game and game.isOnline and game.characterName then
-                Report(found, game.characterName, TokenFromLocalized(game.className), "Battle.net friend")
+            -- Only a character in this game: the same name in another version of WoW is someone else.
+            local here = game and (not (game.wowProjectID and WOW_PROJECT_ID) or game.wowProjectID == WOW_PROJECT_ID)
+            if here and game.isOnline and game.characterName then
+                Report(found, game.characterName, TokenFromLocalized(game.className), "Battle.net friend", true)
             end
         end
+    end
+end
+
+-- The /who results, from Penpals' own check or one you typed.
+local function ScanWho(found)
+    if not (C_FriendList and C_FriendList.GetNumWhoResults and C_FriendList.GetWhoInfo) then return end
+    for i = 1, C_FriendList.GetNumWhoResults() do
+        local info = C_FriendList.GetWhoInfo(i)
+        if info then Report(found, info.fullName, info.filename, "Who", true) end
     end
 end
 
@@ -250,31 +361,149 @@ function M.FindClass(name)
     return nil
 end
 
--- Fills in (and saves) the class of pen pals saved without one. Never replaces a class.
--- scan: optional function(found) to check one source instead of everything.
-function M.LearnClasses(scan)
-    if not M.db then return end
-    local missing = false
-    for _, info in pairs(M.db.contacts) do
-        if not info.class then missing = true break end
-    end
-    if not missing then return end
+---------------------------------------------------------------------------
+-- Verification: the game showing a name proves the character is real
+---------------------------------------------------------------------------
 
-    local found, learned = {}, false
-    if scan then scan(found) else found = CollectKnown() end
-    for key, info in pairs(M.db.contacts) do
-        local hit = not info.class and found[key]
-        if hit then
-            info.class = hit.class
-            learned = true
+-- Pen pals checked this session (so roster scans can stop), and ones seen online this session
+-- (so seenAt isn't rewritten nonstop). Keyed by name.
+local checkedThisSession, seenThisSession = {}, {}
+
+-- Records proof that a pen pal exists. Returns true when something the lists show changed.
+-- The game's class and spelling win, since they're definitive for that exact name.
+-- how.typed: the name came from you (a mail's recipient), so its spelling isn't the game's.
+-- how.online: they're playing right now, so it counts as "last seen".
+local function Saw(name, token, how)
+    how = how or {}
+    name = PlainName(name)
+    local info, oldKey = Lookup(name)
+    if not info then return false end
+    local key, changed = KeyFor(name), false
+    if not info.verified then info.verified = time() changed = true end
+    if info.notFound then info.notFound = nil changed = true end
+    if token and info.class ~= token then info.class = token changed = true end
+    if not how.typed and info.name ~= name then info.name = name changed = true end
+    checkedThisSession[key] = true
+    if how.online and not seenThisSession[key] then
+        seenThisSession[key] = true
+        info.seenAt = time()
+    end
+    Place(info, oldKey)
+    return changed
+end
+
+function M.Saw(name, token, how)
+    if M.db and Saw(name, token, how) then Changed() end
+end
+
+-- True when every pen pal listed here is verified and checked this session, so roster scans can wait.
+local function Settled()
+    for _, info in pairs(M.db.contacts) do
+        if Shows(info) and not (info.verified and not info.notFound and checkedThisSession[KeyFor(info.name)]) then
+            return false
         end
     end
-    if learned then Changed() end
+    return true
+end
+
+local function Apply(found)
+    local changed = false
+    for _, hit in pairs(found) do
+        if Saw(hit.name, hit.class, { online = hit.online }) then changed = true end
+    end
+    if changed then Changed() end
+end
+
+-- Checks the characters the game knows about against the pen pals.
+-- scan: optional function(found) to check one source instead of everything.
+-- force: scan even when everyone is settled (cheap sources like a single unit).
+function M.CheckSightings(scan, force)
+    if not M.db then return end
+    if not force and Settled() then return end
+    local found
+    if scan then
+        found = {}
+        scan(found)
+    else
+        found = CollectKnown()
+    end
+    Apply(found)
+end
+
+-- Marks a pen pal whose mail bounced because the game has no character by that name.
+function M.MarkNotFound(name)
+    local info = M.db and Lookup(M.NormalizeName(name))
+    if not info then return end
+    info.notFound = time()
+    Changed()
+end
+
+-- Saves the game's word on a just-added pen pal, if it knows them already.
+function M.VerifyIfKnown(name)
+    name = M.NormalizeName(name)
+    local hit = name and CollectKnown()[KeyFor(name)]
+    if hit then M.Saw(hit.name, hit.class, { online = hit.online }) end
+end
+
+-- Asks /who whether a pen pal is online right now and says what it found. The answer usually
+-- comes in under a second; one that doesn't come within a few seconds isn't ours to report.
+local WHO_WAIT = 5
+local whoPending -- { name, at }
+function M.LookOnline(name)
+    if not (C_FriendList and C_FriendList.SendWho) then return end
+    whoPending = { name = name, at = GetTime() }
+    C_FriendList.SendWho('n-"' .. name .. '"')
+end
+
+local function WhoReturned()
+    if not M.db then return end
+    local found = {}
+    ScanWho(found)
+    Apply(found)
+    local pending = whoPending
+    whoPending = nil
+    if not pending or GetTime() - pending.at > WHO_WAIT then return end
+    local name = pending.name
+    if found[KeyFor(name)] then
+        M.Print(name .. " is online.")
+    else
+        M.Print(name .. " isn't online right now. Penpals will notice when they are.")
+    end
+end
+
+---------------------------------------------------------------------------
+-- Mail: a delivered mail verifies the recipient, a bounce for an unknown name marks it not found
+---------------------------------------------------------------------------
+
+local lastSent -- { name, at } for the most recent SendMail, until the game answers
+
+local function TrackMail()
+    if not SendMail or not hooksecurefunc then return end
+    hooksecurefunc("SendMail", function(recipient)
+        local name = M.NormalizeName(recipient)
+        lastSent = name and { name = name, at = GetTime() } or nil
+    end)
+end
+
+local function MailDelivered()
+    if lastSent then M.Saw(lastSent.name, nil, { typed = true }) end
+    lastSent = nil
+end
+
+-- The unknown-recipient error can arrive before or after MAIL_FAILED, so the recipient is kept
+-- a few seconds. Any other refusal (wrong faction, full mailbox) says nothing about the name.
+local function MailError(message)
+    local unknown = ERR_MAIL_TARGET_NOT_FOUND
+    if not (lastSent and unknown and message == unknown) then return end
+    if GetTime() - lastSent.at <= 5 then M.MarkNotFound(lastSent.name) end
+    lastSent = nil
 end
 
 ---------------------------------------------------------------------------
 -- Startup
 ---------------------------------------------------------------------------
+
+local SCHEMA = 4 -- 4: pen pals can carry verified, seenAt, notFound and ruleset
 
 local function InitDB()
     PenpalsDB = PenpalsDB or {}
@@ -283,52 +512,100 @@ local function InitDB()
             PenpalsDB[k] = type(v) == "table" and {} or v
         end
     end
+    -- Pen pals saved before verification start out unverified; the login scan verifies who it can.
+    if PenpalsDB.schema < SCHEMA then PenpalsDB.schema = SCHEMA end
+    -- Every pen pal goes under the key it should have now: names typed with a hyphen
+    -- ("First-Surname") get a space like the game's, and keys follow the scopes loaded this time,
+    -- so leaving a scope out (Ruleset.lua) doesn't strand what it stored.
+    local rekeyed = {}
+    for key, info in pairs(PenpalsDB.contacts) do
+        local name = type(info) == "table" and M.NormalizeName(info.name)
+        if name then
+            info.name = name
+            local newKey = StoreKey(name, info)
+            if not rekeyed[newKey] or newKey == key then rekeyed[newKey] = info end
+        end
+    end
+    PenpalsDB.contacts = rekeyed
     M.db = PenpalsDB
 end
 
 local function AddCurrentCharacter()
-    if not M.db.autoAddSelf then return end
     local name = M.UnitFullName("player")
     local _, token = UnitClass("player")
-    if name and token then
-        local existing = M.GetContact(name)
-        if not existing or existing.class ~= token or existing.name ~= name then
-            M.SetContact(name, token)
-        end
-    end
+    if not (name and token) then return end
+    if M.db.autoAddSelf and not M.GetContact(name) then M.SetContact(name, token) end
+    -- Logging in on a character is proof it exists, whether it was added by hand or just now.
+    M.Saw(name, token, { online = true })
 end
 
-local LEARN_EVENTS = {
-    "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "GROUP_ROSTER_UPDATE",
-    "GUILD_ROSTER_UPDATE", "FRIENDLIST_UPDATE", "BN_FRIEND_INFO_CHANGED",
+-- Anyone who talks where you can see it exists. The sender's class comes from their GUID.
+local CHAT_EVENTS = {
+    "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE",
+    "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM",
+    "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER",
+    "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
+    "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING",
+    "CHAT_MSG_CHANNEL",
+}
+local isChat = {}
+for _, e in ipairs(CHAT_EVENTS) do isChat[e] = true end
+
+local function SawChat(sender, guid)
+    local token
+    if guid and guid ~= "" and GetPlayerInfoByGUID then
+        local ok, _, englishClass = pcall(GetPlayerInfoByGUID, guid)
+        if ok then token = englishClass end
+    end
+    M.Saw(sender, token, { online = true })
+end
+
+local WATCH_EVENTS = {
+    "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "NAME_PLATE_UNIT_ADDED", "GROUP_ROSTER_UPDATE",
+    "GUILD_ROSTER_UPDATE", "FRIENDLIST_UPDATE", "BN_FRIEND_INFO_CHANGED", "WHO_LIST_UPDATE",
+    "MAIL_SEND_SUCCESS", "UI_ERROR_MESSAGE",
 }
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("MAIL_SHOW")
-for _, e in ipairs(LEARN_EVENTS) do pcall(events.RegisterEvent, events, e) end
-events:SetScript("OnEvent", function(_, event, arg1)
+for _, e in ipairs(WATCH_EVENTS) do pcall(events.RegisterEvent, events, e) end
+for _, e in ipairs(CHAT_EVENTS) do pcall(events.RegisterEvent, events, e) end
+events:SetScript("OnEvent", function(_, event, ...)
+    local arg1 = ...
     if event == "ADDON_LOADED" and arg1 == ADDON_NAME then
         InitDB()
+        TrackMail()
     elseif event == "PLAYER_LOGIN" then
         AddCurrentCharacter()
-        M.LearnClasses()
-    elseif event == "MAIL_SHOW" then
-        if ns.SetupMailButton then ns.SetupMailButton() end
-        M.LearnClasses()
+        M.CheckSightings(nil, true)
     elseif not M.db then
         return
+    elseif event == "MAIL_SHOW" then
+        if ns.SetupMailButton then ns.SetupMailButton() end
+        M.CheckSightings()
+    elseif isChat[event] then
+        local sender, guid = select(2, ...), select(12, ...)
+        SawChat(sender, guid)
     elseif event == "PLAYER_TARGET_CHANGED" then
-        M.LearnClasses(function(found) ScanUnit(found, "target", "Target") end)
+        M.CheckSightings(function(found) ScanUnit(found, "target", "Target") end, true)
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
-        M.LearnClasses(function(found) ScanUnit(found, "mouseover", "Mouse-over") end)
+        M.CheckSightings(function(found) ScanUnit(found, "mouseover", "Mouse-over") end, true)
+    elseif event == "NAME_PLATE_UNIT_ADDED" then
+        M.CheckSightings(function(found) ScanUnit(found, arg1, "Nearby") end, true)
     elseif event == "GROUP_ROSTER_UPDATE" then
-        M.LearnClasses(ScanUnits)
+        M.CheckSightings(ScanUnits)
     elseif event == "GUILD_ROSTER_UPDATE" then
-        M.LearnClasses(ScanGuild)
+        M.CheckSightings(ScanGuild)
+    elseif event == "WHO_LIST_UPDATE" then
+        WhoReturned()
+    elseif event == "MAIL_SEND_SUCCESS" then
+        MailDelivered()
+    elseif event == "UI_ERROR_MESSAGE" then
+        MailError(select(2, ...))
     else
-        M.LearnClasses(ScanFriends)
+        M.CheckSightings(ScanFriends)
     end
 end)
 

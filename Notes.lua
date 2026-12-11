@@ -8,7 +8,11 @@ local NOTE_ICON = "|TInterface\\FriendsFrame\\UI-FriendsFrame-Note:14:12:0:0|t "
 
 -- Adds the note line to a tooltip that's being built, if the pen pal has a note.
 function M.AddNoteLine(tooltip, note)
-    if note then tooltip:AddLine(NOTE_ICON .. note, 1, 1, 1, true) end
+    -- Gold, like the note line in the guild roster's tooltip.
+    if note then
+        local c = NORMAL_FONT_COLOR
+        tooltip:AddLine(NOTE_ICON .. note, c and c.r or 1, c and c.g or 0.82, c and c.b or 0, true)
+    end
 end
 
 local function EditBoxOf(dialog)

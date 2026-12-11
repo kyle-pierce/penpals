@@ -49,24 +49,3 @@ function M.ShowNotePopup(name)
     local info = M.GetContact(name)
     if info then StaticPopup_Show("PENPALS_SET_NOTE", info.name, nil, info.name) end
 end
-
----------------------------------------------------------------------------
--- The game's player tooltip: mouse over a pen pal anywhere and their note is there
----------------------------------------------------------------------------
-
-local function AddToUnitTooltip(tooltip)
-    if tooltip ~= GameTooltip or not M.db then return end
-    local _, unit = tooltip:GetUnit()
-    if not (unit and UnitIsPlayer(unit)) then return end
-    local info = M.GetContact(M.UnitFullName(unit))
-    if info and info.note then
-        M.AddNoteLine(tooltip, info.note)
-        tooltip:Show() -- resize to fit the new line
-    end
-end
-
-if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, AddToUnitTooltip)
-elseif GameTooltip and GameTooltip.HookScript then
-    GameTooltip:HookScript("OnTooltipSetUnit", AddToUnitTooltip)
-end

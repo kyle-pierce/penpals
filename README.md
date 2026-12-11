@@ -27,7 +27,7 @@ then shows as `@project-version@` because only release zips have it filled in.
   or right-click it for **Edit** and **Remove**.
 - Right-click a pen pal for **Set note** to jot down who they are ("enchanter", "owes me 5g"), up to
   48 letters like a friend note. The note shows when you hover them in the Penpals window or the
-  **To:** list, and when you mouse over them in the world. Clear the text to remove it.
+  **To:** list. Clear the text to remove it.
 - The class is optional. Penpals looks the name up in your target, group, guild and friends lists
   and picks the class when it finds them. Otherwise click a class icon, or leave it blank: the class
   is filled in and saved the first time Penpals sees that character. A class you pick yourself is

@@ -26,7 +26,7 @@ then shows as `@project-version@` because only release zips have it filled in.
   bottom opens the same dialog, with the player you have targeted filled in. Click a name to edit it,
   or right-click it for **Edit** and **Remove**.
 - Right-click a pen pal for **Set note** to jot down who they are ("enchanter", "owes me 5g"), up to
-  48 letters like a friend note. The note shows when you hover them in the Penpals window or the
+  48 letters like a friend note. The note shows at the bottom of their tooltip in the Penpals window or the
   **To:** list. Clear the text to remove it.
 - The class is optional. Penpals looks the name up in your target, group, guild and friends lists
   and picks the class when it finds them. Otherwise click a class icon, or leave it blank: the class

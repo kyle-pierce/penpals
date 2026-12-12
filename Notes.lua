@@ -1,20 +1,19 @@
 local _, ns = ...
 local M = ns.M
 
--- A short note per pen pal, set and shown the way the Friends list does it: a game popup from
--- the right-click menu, and one line with the note icon in the pen pal's tooltip.
+-- A short note per pen pal, set from a game popup on the right-click menu like a friend note, and
+-- shown at the bottom of the pen pal's tooltip.
 
 -- Short, like a friend note. The popup's edit box holds notes to this many letters.
 local NOTE_MAX = 48
 
-local NOTE_ICON = "|TInterface\\FriendsFrame\\UI-FriendsFrame-Note:14:12:0:0|t "
-
--- Adds the note line to a tooltip that's being built, if the pen pal has a note.
+-- Adds the note to a tooltip that's being built, if the pen pal has a note. Call it last: like the
+-- flavor text on an item, it's free text in quotes and gold, so it reads as yours and not the game's,
+-- and it wraps so a long note sits under the rest instead of stretching the tooltip.
 function M.AddNoteLine(tooltip, note)
-    -- Gold, like the note line in the guild roster's tooltip.
     if note then
         local c = NORMAL_FONT_COLOR
-        tooltip:AddLine(NOTE_ICON .. note, c.r, c.g, c.b, true)
+        tooltip:AddLine('"' .. note .. '"', c.r, c.g, c.b, true)
     end
 end
 

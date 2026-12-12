@@ -89,8 +89,16 @@ local function ShowRowMenu(row)
     end)
 end
 
-local function DaysAgo(t)
-    local days = math.floor((time() - t) / 86400)
+-- Noon on t's local calendar day. Noon keeps DST shifts (an hour either way) from
+-- pushing the day across midnight when we count days between two of these.
+local function LocalNoon(t)
+    local d = date("*t", t)
+    return time({ year = d.year, month = d.month, day = d.day, hour = 12 })
+end
+
+-- Counts calendar days, not 24 hour spans: an alt played at 11pm is "yesterday" at 1am.
+function M.LastSeenText(t, now)
+    local days = math.floor((LocalNoon(now or time()) - LocalNoon(t)) / 86400 + 0.5)
     if days < 1 then return "Seen today" end
     if days == 1 then return "Last seen yesterday" end
     return "Last seen " .. days .. " days ago"
@@ -112,7 +120,7 @@ local function ShowRowTooltip(row)
         GameTooltip:AddLine("Not seen yet", 1, 1, 1)
         GameTooltip:AddLine("Penpals confirms them the first time they're online near you, or when your mail reaches them.", 0.7, 0.7, 0.7, true)
     elseif row.seenAt then
-        GameTooltip:AddLine(DaysAgo(row.seenAt), 0.7, 0.7, 0.7)
+        GameTooltip:AddLine(M.LastSeenText(row.seenAt), 0.7, 0.7, 0.7)
     end
     GameTooltip:AddLine(hint, 0.7, 0.7, 0.7)
     M.AddNoteLine(GameTooltip, row.note)

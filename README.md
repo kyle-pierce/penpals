@@ -19,6 +19,8 @@ then shows as `@project-version@` because only release zips have it filled in.
 ## Use
 
 - At a mailbox, click the arrow next to **To:** and pick a name.
+- Or start typing in **To:**. Pen pals whose name starts with what you've typed come first in the
+  game's suggestions, in their class colors, followed by the game's usual friends and guildmates.
 - **Add pen pal...** at the bottom of that list asks for a name and, optionally, a class, then
   saves it and puts it in **To:**. If you've already typed a name in **To:** that isn't saved, it's
   filled in for you. **Manage pen pals...** opens the Penpals window beside the mailbox.

@@ -12,3 +12,4 @@ ClassPicker.lua
 AddPopup.lua
 MailButton.lua
 Options.lua
+Notes.lua

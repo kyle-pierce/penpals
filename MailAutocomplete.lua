@@ -48,12 +48,11 @@ function M.MailSuggestions(text, numResults, gameSource)
         if key then priorityByName[key:lower()] = entry.priority end
     end
 
-    local other = Enum and Enum.AutoCompletePriority and Enum.AutoCompletePriority.Other or 0
     for _, c in ipairs(pals) do
         add({
             name = c.name,
             -- Keeps the game's own label (friend, guild) for colorblind mode when it knows them too.
-            priority = priorityByName[c.name:lower()] or other,
+            priority = priorityByName[c.name:lower()] or LE_AUTOCOMPLETE_PRIORITY_OTHER,
             penpal = { class = c.class, state = c.state },
         })
     end
@@ -67,7 +66,16 @@ local function ColorPenpals(dropdown)
     for i = 1, (AUTOCOMPLETE_MAX_BUTTONS or 0) do
         local button = _G["AutoCompleteButton" .. i]
         local pal = button and button:IsShown() and button:IsEnabled() and button.nameInfo and button.nameInfo.penpal
-        if pal then button:SetText(M.FormatName(button.nameInfo.name, pal.class, pal.state)) end
+        if pal then
+            local text = M.FormatName(button.nameInfo.name, pal.class, pal.state)
+            -- Colorblind mode labels each name instead of coloring it; keep the game's label.
+            local label = AUTOCOMPLETE_COLOR_KEYS and AUTOCOMPLETE_COLOR_KEYS[button.nameInfo.priority]
+            if label and label.text and label.text ~= "" and CVarCallbackRegistry
+                and CVarCallbackRegistry:GetCVarValueBool("colorblindMode") then
+                text = text .. " " .. label.text
+            end
+            button:SetText(text)
+        end
     end
 end
 
@@ -77,9 +85,9 @@ function ns.SetupMailAutocomplete()
 
     local gameSource = box.autoCompleteSource
     box.autoCompleteSource = function(text, numResults, ...)
-        local rest = { ... }
+        local rest, n = { ... }, select("#", ...)
         return M.MailSuggestions(text, numResults, function(count)
-            return gameSource(text, count, unpack(rest))
+            return gameSource(text, count, unpack(rest, 1, n))
         end)
     end
 

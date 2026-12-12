@@ -13,3 +13,4 @@ AddPopup.lua
 MailButton.lua
 MailAutocomplete.lua
 Options.lua
+Notes.lua

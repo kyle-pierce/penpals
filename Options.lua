@@ -104,7 +104,6 @@ local function ShowRowTooltip(row)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:SetText(M.FormatName(row.contactName, row.class, row.state))
     if row.class then GameTooltip:AddLine(M.ClassName(row.class), 1, 1, 1) end
-    -- Like the guild roster, the note comes after what the game knows about them.
     local hint = "Click to edit. Right-click for more."
     if row.state == "notfound" then
         GameTooltip:AddLine("Mail to this name bounced on " .. ShortDate(row.notFound) .. ".", 1, 0.1, 0.1)
@@ -115,8 +114,8 @@ local function ShowRowTooltip(row)
     elseif row.seenAt then
         GameTooltip:AddLine(DaysAgo(row.seenAt), 0.7, 0.7, 0.7)
     end
-    M.AddNoteLine(GameTooltip, row.note)
     GameTooltip:AddLine(hint, 0.7, 0.7, 0.7)
+    M.AddNoteLine(GameTooltip, row.note)
     GameTooltip:Show()
 end
 

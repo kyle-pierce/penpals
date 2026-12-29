@@ -6,10 +6,12 @@ local M = ns.M
 -- It's our own frame rather than a StaticPopup, because a StaticPopup has no room for the class row.
 
 local WIDTH = 320
+local HEIGHT = 172
+local LOOK_ROW = 28 -- extra height while the Look online button shows
 local ICON_SIZE = 24
 local ICON_GAP = 4
 
-local popup, title, nameBox, picker, statusText, addButton
+local popup, title, nameBox, picker, statusText, addButton, lookButton
 local onAdded
 local editingName -- the saved name being edited, or nil when adding someone new
 local owner -- the frame the popup was opened from; it closes with it
@@ -24,6 +26,19 @@ local function Gray(text) return "|cff808080" .. text .. "|r" end
 local function RenameConflict(name)
     if not (editingName and name) or name:lower() == editingName:lower() then return nil end
     return M.GetContact(name)
+end
+
+-- Someone Penpals hasn't seen yet can be looked up with /who, by the name they're saved under.
+-- It's a button and not a menu item because the game only allows /who straight from a click.
+local function UpdateLookButton()
+    local info = editingName and M.GetContact(editingName)
+    local canLook = info ~= nil and M.GetState(info) ~= "verified"
+    lookButton:SetShown(canLook)
+    popup:SetHeight(HEIGHT + (canLook and LOOK_ROW or 0))
+    if canLook then
+        local name = M.NormalizeName(nameBox:GetText())
+        lookButton:SetEnabled(name ~= nil and name:lower() == editingName:lower())
+    end
 end
 
 local function UpdateStatus()
@@ -51,6 +66,7 @@ local function UpdateStatus()
     end
     statusText:SetText(status)
     addButton:SetEnabled(name ~= nil and conflict == nil)
+    UpdateLookButton()
 end
 
 -- Fills in the class Penpals already knows for the typed name, unless one was picked by hand.
@@ -104,7 +120,7 @@ end
 local function Create()
     local template = BackdropTemplateMixin and "BackdropTemplate" or nil
     popup = CreateFrame("Frame", "PenpalsAddPopup", UIParent, template)
-    popup:SetSize(WIDTH, 172)
+    popup:SetSize(WIDTH, HEIGHT)
     popup:SetPoint("TOP", UIParent, "TOP", 0, -135)
     popup:SetFrameStrata("DIALOG")
     popup:SetToplevel(true)
@@ -149,6 +165,13 @@ local function Create()
     statusText:SetWidth(WIDTH - 40)
     statusText:SetWordWrap(false)
 
+    lookButton = CreateFrame("Button", nil, popup, "UIPanelButtonTemplate")
+    lookButton:SetSize(110, 22)
+    lookButton:SetPoint("TOP", statusText, "BOTTOM", 0, -8)
+    lookButton:SetText("Look online")
+    lookButton:SetScript("OnClick", function() M.LookOnline(editingName) end)
+    lookButton:Hide()
+
     addButton = CreateFrame("Button", nil, popup, "UIPanelButtonTemplate")
     addButton:SetSize(110, 22)
     addButton:SetPoint("BOTTOMRIGHT", popup, "BOTTOM", -4, 18)
@@ -190,6 +213,11 @@ local function Open(name, editing, callback, from)
     nameBox:HighlightText()
     nameBox:SetFocus()
 end
+
+-- The button goes away once a look finds them.
+M.OnChange(function()
+    if popup and popup:IsShown() then UpdateLookButton() end
+end)
 
 -- onAdded(fullName) runs after the name is saved, or when it was already saved.
 -- from: the frame it was opened from, so it closes with it. Without one it belongs to the mailbox.

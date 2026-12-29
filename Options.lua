@@ -78,13 +78,10 @@ end
 local function ShowRowMenu(row)
     local name, class, state = row.contactName, row.class, row.state
     GameTooltip:Hide()
-    MenuUtil.CreateContextMenu(row, function(_, root)
+    M.OpenMenu(row, function(_, root)
         root:CreateTitle(M.FormatName(name, class, state))
         root:CreateButton("Edit", function() EditContact(name) end)
         root:CreateButton("Set note", function() M.ShowNotePopup(name) end)
-        if state ~= "verified" then
-            root:CreateButton("Look for them online", function() M.LookOnline(name) end)
-        end
         root:CreateButton("Remove", function() RemoveWithNotice(name) end)
     end)
 end
@@ -279,9 +276,11 @@ end
 local openedBesideMail = false
 
 -- besideMail: open next to the mailbox and close with it.
-function M.OpenOptions(besideMail)
+-- overSettings: open above the settings panel, which stays open behind it.
+function M.OpenOptions(besideMail, overSettings)
     if not frame then CreateOptions() end
     RefreshList()
+    frame:SetFrameStrata(overSettings and "DIALOG" or "MEDIUM")
 
     openedBesideMail = besideMail and MailFrame and MailFrame:IsShown() or false
     if openedBesideMail then
@@ -318,8 +317,11 @@ if Settings and Settings.RegisterCanvasLayoutCategory then
     open:SetPoint("TOPLEFT", desc, "BOTTOMLEFT", 0, -12)
     open:SetScript("OnClick", function()
         -- The settings panel sits above the window's strata, so close it or the window opens behind it.
-        if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
-        M.OpenOptions()
+        -- With the controller UI on, an addon closing a game panel can get blocked, so open above it.
+        local settingsShown = SettingsPanel and SettingsPanel:IsShown()
+        local keepOpen = settingsShown and M.ControllerUI()
+        if settingsShown and not keepOpen then HideUIPanel(SettingsPanel) end
+        M.OpenOptions(false, keepOpen)
     end)
 
     local autoAdd = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")

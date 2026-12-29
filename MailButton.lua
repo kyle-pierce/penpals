@@ -53,7 +53,7 @@ function ns.SetupMailButton()
     button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
 
     button:SetScript("OnClick", function(self)
-        MenuUtil.CreateContextMenu(self, BuildMenu)
+        M.OpenMenu(self, BuildMenu)
     end)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")

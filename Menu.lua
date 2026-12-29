@@ -1,7 +1,7 @@
 local _, ns = ...
 local M = ns.M
 
--- Opens a menu at the cursor. Normally it's the game's own menu. With the controller UI on, a menu
+-- Opens a menu. Normally it's the game's own menu. With the controller UI on, a menu
 -- opened by an addon can leave the game's controller code blocked until a reload ("Penpals has been
 -- blocked from an action only available to the Blizzard UI"), so there Penpals draws its own.
 -- Build functions work with either: ours has the few menu calls Penpals uses.
@@ -16,10 +16,6 @@ local menu, scroll, content
 local rows = {}
 local owner -- the frame the menu was opened from; it closes with it
 local hookedOwners = {}
-
-function M.ControllerUI()
-    return InputUtil ~= nil and InputUtil.IsGamepadUIEnabled ~= nil and InputUtil.IsGamepadUIEnabled() == true
-end
 
 local function Create()
     menu = CreateFrame("Frame", "PenpalsMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -57,6 +53,19 @@ local function Create()
     menu:SetScript("OnEvent", function(self)
         if not self:IsMouseOver() then self:Hide() end
     end)
+
+    M.AddControllerWindow(menu, {
+        popup = true,
+        prepare = function(skip)
+            skip(scroll.ScrollBar, true)
+            for _, row in ipairs(rows) do skip(row, row.item.onClick == nil) end
+        end,
+        target = function()
+            for _, row in ipairs(rows) do
+                if row:IsShown() and row.item.onClick then return row end
+            end
+        end,
+    })
 end
 
 local function GetRow(i)
@@ -151,10 +160,15 @@ local function OpenOwnMenu(from, build)
     Layout(Collect(from, build))
     owner = from
 
-    local x, y = GetCursorPosition()
-    local scale = menu:GetEffectiveScale()
+    -- Beside what opened it, on the side with room, like the game's menus with the controller UI on.
+    local x = from:GetCenter()
+    local onRight = x and x * from:GetEffectiveScale() > UIParent:GetWidth() * UIParent:GetEffectiveScale() / 2
     menu:ClearAllPoints()
-    menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+    if onRight then
+        menu:SetPoint("TOPRIGHT", from, "TOPLEFT")
+    else
+        menu:SetPoint("TOPLEFT", from, "TOPRIGHT")
+    end
     menu:Show()
     menu:Raise()
 end

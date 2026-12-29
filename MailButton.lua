@@ -9,7 +9,13 @@ local function FillRecipient(fullName)
     local box = SendMailNameEditBox
     box:SetText(fullName)
     box:SetCursorPosition(0)
-    if SendMailSubjectEditBox then SendMailSubjectEditBox:SetFocus() end
+    if not SendMailSubjectEditBox then return end
+    if M.ControllerUI() then
+        -- Typing takes a keyboard, so only point at the subject instead of starting to type in it.
+        M.SetControllerTarget(MailFrame, SendMailSubjectEditBox)
+    else
+        SendMailSubjectEditBox:SetFocus()
+    end
 end
 
 local function BuildMenu(_, root)

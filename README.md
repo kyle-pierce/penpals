@@ -39,6 +39,9 @@ then shows as `@project-version@` because only release zips have it filled in.
   /who, talking in chat, or receiving your mail. If mail to a name bounces because no one has it,
   the name turns gray with a warning icon so you can fix the spelling. Click a pen pal who
   hasn't been seen and use **Look online** to check for them with /who.
+- With the game's controller UI on, the d-pad moves through the Penpals window, its menus and the
+  add popup. A on a pen pal opens the menu with **Edit**, **Set note** and **Remove**, B closes, and
+  the triggers move between Penpals and the mailbox. The game doesn't allow this in combat.
 - Pen pals belong to the ruleset you added them on, and only show on characters of that ruleset.
 - Characters you log in on are added as pen pals automatically. Turn this off in Esc → Options → AddOns → Penpals.
   The Penpals window marks the character you're playing with *(this character)*; the **To:** list

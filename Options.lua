@@ -109,10 +109,12 @@ local function ShowRowTooltip(row)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:SetText(M.FormatName(row.contactName, row.class, row.state))
     if row.class then GameTooltip:AddLine(M.ClassName(row.class), 1, 1, 1) end
-    local hint = "Click to edit. Right-click for more."
+    -- A controller has one button for this, and it opens the menu.
+    local controller = M.ControllerUI()
+    local hint = controller and "Select for options." or "Click to edit. Right-click for more."
     if row.state == "notfound" then
         GameTooltip:AddLine("Mail to this name bounced on " .. ShortDate(row.notFound) .. ".", 1, 0.1, 0.1)
-        hint = "Check the spelling. Click to edit."
+        hint = controller and "Check the spelling. Select for options." or "Check the spelling. Click to edit."
     elseif row.state == "unseen" then
         GameTooltip:AddLine("Not seen yet", 1, 1, 1)
         GameTooltip:AddLine("Penpals confirms them the first time they're online near you, or when your mail reaches them.", 0.7, 0.7, 0.7, true)
@@ -158,6 +160,7 @@ local function GetRow(i)
             EditContact(self.contactName)
         end
     end)
+    row.OnSmartNavClick = ShowRowMenu -- A on a controller, which has no right-click here
     row:SetScript("OnEnter", ShowRowTooltip)
     row:SetScript("OnLeave", GameTooltip_Hide)
 
@@ -266,6 +269,8 @@ local function CreateOptions()
     -- fits from the start, so begin with the bar hidden.
     scroll:HookScript("OnScrollRangeChanged", function(_, _, yrange) UpdateScrollBar(yrange) end)
     UpdateScrollBar(0)
+
+    M.AddControllerWindow(frame, { prepare = function(skip) skip(scroll.ScrollBar, true) end })
 
     emptyText = frame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     emptyText:SetPoint("TOPLEFT", inset, "TOPLEFT", 16, -20)

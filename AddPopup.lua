@@ -155,7 +155,7 @@ local function Create()
             detectedSource = nil
             -- Clearing a pick hands the choice back to detection.
             if not pickedByHand then DetectClass() else UpdateStatus() end
-            nameBox:SetFocus()
+            if not M.ControllerUI() then nameBox:SetFocus() end
         end,
     })
     picker:SetPoint("TOP", nameBox, "BOTTOM", 0, -10)
@@ -192,6 +192,8 @@ local function Create()
     -- Opened from the mailbox, the popup goes away with it, like the full window does.
     popup:RegisterEvent("MAIL_CLOSED")
     popup:SetScript("OnEvent", function() if not owner then popup:Hide() end end)
+
+    M.AddControllerWindow(popup, { popup = true, target = function() return nameBox end })
 end
 
 local function Open(name, editing, callback, from)
@@ -210,8 +212,11 @@ local function Open(name, editing, callback, from)
     DetectClass()
     popup:Show()
     popup:Raise()
-    nameBox:HighlightText()
-    nameBox:SetFocus()
+    -- With a controller, the cursor starts on the name and A starts typing.
+    if not M.ControllerUI() then
+        nameBox:HighlightText()
+        nameBox:SetFocus()
+    end
 end
 
 -- The button goes away once a look finds them.

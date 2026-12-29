@@ -14,6 +14,7 @@ function M.CreateClassPicker(parent, opts)
     picker:SetSize(cols * (size + gap) - gap, lines * (size + gap) - gap)
 
     local buttons, selected = {}, nil
+    picker.buttons = buttons
 
     local function Update()
         for _, b in ipairs(buttons) do

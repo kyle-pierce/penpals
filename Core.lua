@@ -466,14 +466,24 @@ function M.VerifyIfKnown(name)
     if hit then M.Saw(hit.name, hit.class, { online = hit.online }) end
 end
 
--- Asks /who whether a pen pal is online right now and says what it found. The answer usually
--- comes in under a second; one that doesn't come within a few seconds isn't ours to report.
+-- Asks /who whether a pen pal is online right now. The answer usually comes in under a second; one
+-- that doesn't come within a few seconds isn't ours to report.
+-- onAnswer(answer): "online", "offline", or "none" when no answer came. It returns true when it showed
+-- the answer; otherwise the answer goes to chat.
 local WHO_WAIT = 5
-local whoPending -- { name, at }
-function M.LookOnline(name)
+local whoPending -- { name, at, onAnswer }
+function M.LookOnline(name, onAnswer)
     if not (C_FriendList and C_FriendList.SendWho) then return end
-    whoPending = { name = name, at = GetTime() }
+    local pending = { name = name, at = GetTime(), onAnswer = onAnswer }
+    whoPending = pending
     C_FriendList.SendWho('n-"' .. name .. '"')
+    if onAnswer and C_Timer then
+        C_Timer.After(WHO_WAIT, function()
+            if whoPending ~= pending then return end
+            whoPending = nil
+            onAnswer("none")
+        end)
+    end
 end
 
 local function WhoReturned()
@@ -485,7 +495,9 @@ local function WhoReturned()
     whoPending = nil
     if not pending or GetTime() - pending.at > WHO_WAIT then return end
     local name = pending.name
-    if found[KeyFor(name)] then
+    local online = found[KeyFor(name)] ~= nil
+    if pending.onAnswer and pending.onAnswer(online and "online" or "offline") then return end
+    if online then
         M.Print(name .. " is online.")
     else
         M.Print(name .. " isn't online right now. Penpals will notice when they are.")

@@ -8,37 +8,36 @@ local M = ns.M
 
 local ITEM_HEIGHT = 20
 local DIVIDER_HEIGHT = 9
-local PADDING = 8
+-- The game's menu art, and the space it leaves around the items.
+local BACKGROUND = "common-dropdown-bg"
+local INSET, INSET_BOTTOM = 8, 15
 local MIN_WIDTH, MAX_WIDTH = 120, 300
 local SCROLLBAR_SPACE = 22
 
-local menu, scroll, content
+local menu, scroll, content, footer
 local rows = {}
 local owner -- the frame the menu was opened from; it closes with it
 local hookedOwners = {}
 
 local function Create()
-    menu = CreateFrame("Frame", "PenpalsMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    menu = CreateFrame("Frame", "PenpalsMenu", UIParent)
     menu:SetFrameStrata("FULLSCREEN_DIALOG")
     menu:SetClampedToScreen(true)
     menu:EnableMouse(true)
     menu:Hide()
-    if menu.SetBackdrop then
-        menu:SetBackdrop({
-            bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-            tile = true, tileSize = 16, edgeSize = 16,
-            insets = { left = 4, right = 4, top = 4, bottom = 4 },
-        })
-        menu:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
-        menu:SetBackdropBorderColor(0.6, 0.6, 0.6)
-    end
+    local background = menu:CreateTexture(nil, "BACKGROUND")
+    background:SetAtlas(BACKGROUND)
+    background:SetPoint("TOPLEFT", -10, 3)
+    background:SetPoint("BOTTOMRIGHT", 10, -3)
+    background:SetAlpha(0.925)
     tinsert(UISpecialFrames, "PenpalsMenu")
 
     scroll = CreateFrame("ScrollFrame", nil, menu, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", PADDING, -PADDING)
+    scroll:SetPoint("TOPLEFT", INSET, -INSET)
     content = CreateFrame("Frame", nil, scroll)
     scroll:SetScrollChild(content)
+    footer = CreateFrame("Frame", nil, menu)
+    footer:SetPoint("TOPLEFT", scroll, "BOTTOMLEFT")
     -- The template can show its bar again when the range changes, so settle it after.
     scroll:HookScript("OnScrollRangeChanged", function(self, _, yrange)
         if self.ScrollBar then self.ScrollBar:SetShown(math.floor(yrange or 0) > 0) end
@@ -55,10 +54,10 @@ local function Create()
     end)
 
     M.AddControllerWindow(menu, {
-        popup = true,
-        prepare = function(skip)
-            skip(scroll.ScrollBar, true)
-            for _, row in ipairs(rows) do skip(row, row.item.onClick == nil) end
+        popup = true, closeOnUnfocus = true, closeInCombat = true, wrap = true, scroll = scroll,
+        prepare = function(nav)
+            nav.Skip(scroll.ScrollBar, true)
+            for _, row in ipairs(rows) do nav.Skip(row, row.item.onClick == nil) end
         end,
         target = function()
             for _, row in ipairs(rows) do
@@ -122,9 +121,29 @@ local function Collect(from, build)
     return items
 end
 
+-- The first item of the group at the end, which stays below the scrolling part of a long menu.
+local function FooterStart(items)
+    for i = #items, 1, -1 do
+        if items[i].divider then return i end
+    end
+    return #items + 1
+end
+
+local function Height(items, first, last)
+    local height = 0
+    for i = first, last do height = height + (items[i].divider and DIVIDER_HEIGHT or ITEM_HEIGHT) end
+    return height
+end
+
 local function Layout(items)
+    local total = Height(items, 1, #items)
+    local scrolls = items.maxHeight ~= nil and total > items.maxHeight
+    local footerStart = scrolls and FooterStart(items) or #items + 1
+    local footerHeight = Height(items, footerStart, #items)
+
     local width, height = MIN_WIDTH, 0
     for i, item in ipairs(items) do
+        if i == footerStart then height = 0 end
         local row = GetRow(i)
         row.item = item
         row.line:SetShown(item.divider == true)
@@ -133,6 +152,8 @@ local function Layout(items)
         row:SetEnabled(item.onClick ~= nil)
         local rowHeight = item.divider and DIVIDER_HEIGHT or ITEM_HEIGHT
         row:SetHeight(rowHeight)
+        row:SetParent(i < footerStart and content or footer)
+        row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 0, -height)
         row:Show()
         height = height + rowHeight
@@ -141,13 +162,13 @@ local function Layout(items)
     for i = #items + 1, #rows do rows[i]:Hide() end
     for i = 1, #items do rows[i]:SetWidth(width) end
 
-    local shown = math.min(height, items.maxHeight or height)
-    local scrolls = shown < height
-    content:SetSize(width, height)
+    local shown = (scrolls and items.maxHeight or total) - footerHeight
+    content:SetSize(width, total - footerHeight)
     scroll:SetSize(width, shown)
+    footer:SetSize(width, math.max(1, footerHeight))
     if scroll.ScrollBar then scroll.ScrollBar:SetShown(scrolls) end
     scroll:SetVerticalScroll(0)
-    menu:SetSize(width + 2 * PADDING + (scrolls and SCROLLBAR_SPACE or 0), shown + 2 * PADDING)
+    menu:SetSize(width + 2 * INSET + (scrolls and SCROLLBAR_SPACE or 0), shown + footerHeight + INSET + INSET_BOTTOM)
 end
 
 local function OpenOwnMenu(from, build)

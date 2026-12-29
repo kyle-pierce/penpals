@@ -114,10 +114,11 @@ local function ShowRowTooltip(row)
     local hint = controller and "Select for options." or "Click to edit. Right-click for more."
     if row.state == "notfound" then
         GameTooltip:AddLine("Mail to this name bounced on " .. ShortDate(row.notFound) .. ".", 1, 0.1, 0.1)
-        hint = controller and "Check the spelling. Select for options." or "Check the spelling. Click to edit."
+        hint = "Check the spelling. " .. (controller and "Select to edit or look online." or "Click to edit or look online.")
     elseif row.state == "unseen" then
         GameTooltip:AddLine("Not seen yet", 1, 1, 1)
         GameTooltip:AddLine("Penpals confirms them the first time they're online near you, or when your mail reaches them.", 0.7, 0.7, 0.7, true)
+        hint = controller and "Select to edit or look online." or "Click to edit or look online. Right-click for more."
     elseif row.seenAt then
         GameTooltip:AddLine(M.LastSeenText(row.seenAt), 0.7, 0.7, 0.7)
     end
@@ -126,11 +127,23 @@ local function ShowRowTooltip(row)
     GameTooltip:Show()
 end
 
+-- The game scrolls to a row when the d-pad moves within the list, but not on the jump up from Add.
+local function ScrollToRow(row)
+    local top = (row.index - 1) * ROW_HEIGHT
+    local offset, height = scroll:GetVerticalScroll(), scroll:GetHeight()
+    if top < offset then
+        scroll:SetVerticalScroll(top)
+    elseif top + ROW_HEIGHT > offset + height then
+        scroll:SetVerticalScroll(top + ROW_HEIGHT - height)
+    end
+end
+
 local function GetRow(i)
     local row = rows[i]
     if row then return row end
 
     row = CreateFrame("Button", nil, scrollChild)
+    row.index = i
     row:SetSize(rowWidth, ROW_HEIGHT)
     row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_HEIGHT)
     row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
@@ -161,6 +174,7 @@ local function GetRow(i)
         end
     end)
     row.OnSmartNavClick = ShowRowMenu -- A on a controller, which has no right-click here
+    row.OnSmartNavSelect = ScrollToRow
     row:SetScript("OnEnter", ShowRowTooltip)
     row:SetScript("OnLeave", GameTooltip_Hide)
 
@@ -213,6 +227,7 @@ local function RefreshList()
     for i = #list + 1, #rows do rows[i]:Hide() end
     scrollChild:SetHeight(math.max(1, #list * ROW_HEIGHT))
     emptyText:SetShown(#list == 0)
+    M.ControllerWindowChanged(frame)
 end
 
 M.OnChange(RefreshList)
@@ -270,7 +285,20 @@ local function CreateOptions()
     scroll:HookScript("OnScrollRangeChanged", function(_, _, yrange) UpdateScrollBar(yrange) end)
     UpdateScrollBar(0)
 
-    M.AddControllerWindow(frame, { prepare = function(skip) skip(scroll.ScrollBar, true) end })
+    M.AddControllerWindow(frame, {
+        scroll = scroll,
+        prepare = function(nav)
+            nav.Skip(scroll.ScrollBar, true)
+            -- Add is off to the left, too far for the d-pad to find from the last row.
+            local last
+            for _, row in ipairs(rows) do
+                nav.Link(row, "DOWN", nil)
+                if row:IsShown() then last = row end
+            end
+            nav.Link(last, "DOWN", add)
+            nav.Link(add, "UP", last)
+        end,
+    })
 
     emptyText = frame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     emptyText:SetPoint("TOPLEFT", inset, "TOPLEFT", 16, -20)
@@ -297,6 +325,7 @@ function M.OpenOptions(besideMail, overSettings)
     else
         frame:SetHeight(FRAME_HEIGHT)
     end
+    if frame:IsShown() then M.FocusControllerWindow(frame) end
     frame:Show()
     frame:Raise()
 end

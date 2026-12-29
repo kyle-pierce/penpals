@@ -18,6 +18,11 @@ local owner -- the frame the popup was opened from; it closes with it
 local hookedOwners = {}
 -- A class chosen by clicking isn't replaced while typing. Once Penpals sees the character, the game's class wins.
 local pickedByHand = false
+-- Looking someone up with /who, for a pen pal who wasn't seen yet when the popup opened. The button
+-- stays until the popup closes, so nothing moves under the mouse or the controller's cursor.
+local canLook = false
+local seen = false -- whether the pen pal being edited has been seen, as of the last check
+local look -- nil, "looking", "online", "offline" or "none"
 local detectedSource -- where the shown class came from, e.g. "Guildmate"
 
 local function Gray(text) return "|cff808080" .. text .. "|r" end
@@ -28,18 +33,20 @@ local function RenameConflict(name)
     return M.GetContact(name)
 end
 
--- Someone Penpals hasn't seen yet can be looked up with /who, by the name they're saved under.
--- It's a button and not a menu item because the game only allows /who straight from a click.
-local function UpdateLookButton()
+local function EditingSeen()
     local info = editingName and M.GetContact(editingName)
-    local canLook = info ~= nil and M.GetState(info) ~= "verified"
-    lookButton:SetShown(canLook)
-    popup:SetHeight(HEIGHT + (canLook and LOOK_ROW or 0))
-    if canLook then
-        local name = M.NormalizeName(nameBox:GetText())
-        lookButton:SetEnabled(name ~= nil and name:lower() == editingName:lower())
-    end
+    return info ~= nil and M.GetState(info) == "verified"
 end
+
+local function IsEditingName(name)
+    return editingName ~= nil and name ~= nil and name:lower() == editingName:lower()
+end
+
+local LOOK_STATUS = {
+    looking = "Looking...",
+    offline = "Not online right now",
+    none = "No answer. Try again in a moment.",
+}
 
 local function UpdateStatus()
     local name = M.NormalizeName(nameBox:GetText())
@@ -50,6 +57,8 @@ local function UpdateStatus()
     local status
     if not name then
         status = Gray("First name and surname")
+    elseif LOOK_STATUS[look] and IsEditingName(name) then
+        status = Gray(LOOK_STATUS[look])
     elseif conflict then
         status = Gray(conflict.name .. " is already a pen pal")
     elseif not editingName and M.HasContact(name) then
@@ -60,13 +69,31 @@ local function UpdateStatus()
             .. " " .. Gray("(" .. source .. ")")
     elseif token then
         status = M.Colorize(M.ClassName(token) or token, token)
-        if detectedSource then status = status .. " " .. Gray("(" .. detectedSource .. ")") end
+        if look == "online" and IsEditingName(name) then
+            status = status .. " " .. Gray("(online now)")
+        elseif detectedSource then
+            status = status .. " " .. Gray("(" .. detectedSource .. ")")
+        end
     else
         status = Gray("Not seen yet. Penpals checks when they're online.")
     end
     statusText:SetText(status)
     addButton:SetEnabled(name ~= nil and conflict == nil)
-    UpdateLookButton()
+    lookButton:SetEnabled(canLook and look ~= "looking" and not EditingSeen() and IsEditingName(name))
+end
+
+-- By the name they're saved under. It's a button and not a menu item because the game only allows
+-- /who straight from a click.
+local function LookOnline()
+    local name = editingName
+    look = "looking"
+    UpdateStatus()
+    M.LookOnline(name, function(answer)
+        if not popup:IsShown() or editingName ~= name then return false end
+        look = answer
+        UpdateStatus()
+        return true
+    end)
 end
 
 -- Fills in the class Penpals already knows for the typed name, unless one was picked by hand.
@@ -169,7 +196,7 @@ local function Create()
     lookButton:SetSize(110, 22)
     lookButton:SetPoint("TOP", statusText, "BOTTOM", 0, -8)
     lookButton:SetText("Look online")
-    lookButton:SetScript("OnClick", function() M.LookOnline(editingName) end)
+    lookButton:SetScript("OnClick", LookOnline)
     lookButton:Hide()
 
     addButton = CreateFrame("Button", nil, popup, "UIPanelButtonTemplate")
@@ -193,11 +220,28 @@ local function Create()
     popup:RegisterEvent("MAIL_CLOSED")
     popup:SetScript("OnEvent", function() if not owner then popup:Hide() end end)
 
-    M.AddControllerWindow(popup, { popup = true, target = function() return nameBox end })
+    M.AddControllerWindow(popup, {
+        popup = true,
+        target = function() return nameBox end,
+        prepare = function(nav)
+            local below = canLook and lookButton or addButton
+            for _, button in ipairs(picker.buttons) do
+                nav.Link(button, "UP", nameBox)
+                nav.Link(button, "DOWN", below)
+            end
+            nav.Link(lookButton, "DOWN", addButton)
+            nav.Link(addButton, "RIGHT", cancel)
+            nav.Link(cancel, "LEFT", addButton)
+            nav.Link(addButton, "UP", canLook and lookButton or nil)
+            nav.Link(cancel, "UP", canLook and lookButton or nil)
+        end,
+    })
 end
 
 local function Open(name, editing, callback, from)
     if not popup then Create() end
+    -- Closing it first lets a controller find it again when it was already open for someone else.
+    popup:Hide()
     owner = from
     if from and not hookedOwners[from] then
         hookedOwners[from] = true
@@ -206,6 +250,11 @@ local function Open(name, editing, callback, from)
     editingName = editing and name or nil
     onAdded = callback
     pickedByHand = false
+    look = nil
+    seen = EditingSeen()
+    canLook = editing and not seen
+    lookButton:SetShown(canLook)
+    popup:SetHeight(HEIGHT + (canLook and LOOK_ROW or 0))
     title:SetText(editing and "Edit pen pal" or "Add a pen pal")
     addButton:SetText(editing and (SAVE or "Save") or (ADD or "Add"))
     nameBox:SetText(name or "")
@@ -219,9 +268,12 @@ local function Open(name, editing, callback, from)
     end
 end
 
--- The button goes away once a look finds them.
+-- Penpals can see the pen pal being edited while the popup is open. The game's class wins from then on.
 M.OnChange(function()
-    if popup and popup:IsShown() then UpdateLookButton() end
+    if not (popup and popup:IsShown()) or seen or not EditingSeen() then return end
+    seen = true
+    pickedByHand = false
+    DetectClass()
 end)
 
 -- onAdded(fullName) runs after the name is saved, or when it was already saved.

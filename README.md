@@ -41,7 +41,8 @@ then shows as `@project-version@` because only release zips have it filled in.
   hasn't been seen and use **Look online** to check for them with /who.
 - With the game's controller UI on, the d-pad moves through the Penpals window, its menus and the
   add popup. A on a pen pal opens the menu with **Edit**, **Set note** and **Remove**, B closes, and
-  the triggers move between Penpals and the mailbox. The game doesn't allow this in combat.
+  the triggers move between Penpals and the mailbox. The game doesn't allow this in combat, and
+  Penpals only takes the controller back after a fight if it had it before.
 - Pen pals belong to the ruleset you added them on, and only show on characters of that ruleset.
 - Characters you log in on are added as pen pals automatically. Turn this off in Esc → Options → AddOns → Penpals.
   The Penpals window marks the character you're playing with *(this character)*; the **To:** list

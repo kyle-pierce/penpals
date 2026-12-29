@@ -7,11 +7,12 @@ local M = ns.M
 
 local WIDTH = 320
 local HEIGHT = 172
+local NOTE_ROW = 30 -- extra height for the note, when editing
 local LOOK_ROW = 28 -- extra height while the Look online button shows
 local ICON_SIZE = 24
 local ICON_GAP = 4
 
-local popup, title, nameBox, picker, statusText, addButton, lookButton
+local popup, title, nameBox, picker, statusText, noteBox, addButton, lookButton
 local onAdded
 local editingName -- the saved name being edited, or nil when adding someone new
 local owner -- the frame the popup was opened from; it closes with it
@@ -126,6 +127,7 @@ local function Accept()
         else
             M.SetContact(name, token)
         end
+        M.SetNote(name, noteBox:GetText())
         M.VerifyIfKnown(name)
         popup:Hide()
         return
@@ -192,9 +194,23 @@ local function Create()
     statusText:SetWidth(WIDTH - 40)
     statusText:SetWordWrap(false)
 
+    noteBox = CreateFrame("EditBox", nil, popup, "InputBoxTemplate")
+    noteBox:SetSize(200, 22)
+    noteBox:SetPoint("TOP", statusText, "BOTTOM", 0, -8)
+    noteBox:SetAutoFocus(false)
+    noteBox:SetMaxLetters(M.NOTE_MAX)
+    noteBox:SetScript("OnEnterPressed", Accept)
+    noteBox:SetScript("OnEscapePressed", function() popup:Hide() end)
+    local noteHint = noteBox:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+    noteHint:SetPoint("LEFT", 2, 0)
+    noteHint:SetText("Note (optional)")
+    noteBox:SetScript("OnTextChanged", function(self) noteHint:SetShown(self:GetText() == "") end)
+    nameBox:SetScript("OnTabPressed", function() if editingName then noteBox:SetFocus() end end)
+    noteBox:SetScript("OnTabPressed", function() nameBox:SetFocus() end)
+
     lookButton = CreateFrame("Button", nil, popup, "UIPanelButtonTemplate")
     lookButton:SetSize(110, 22)
-    lookButton:SetPoint("TOP", statusText, "BOTTOM", 0, -8)
+    lookButton:SetPoint("TOP", noteBox, "BOTTOM", 0, -6)
     lookButton:SetText("Look online")
     lookButton:SetScript("OnClick", LookOnline)
     lookButton:Hide()
@@ -224,7 +240,9 @@ local function Create()
         popup = true,
         target = function() return nameBox end,
         prepare = function(nav)
-            local below = canLook and lookButton or addButton
+            local aboveSave = canLook and lookButton or editingName and noteBox or nil
+            local below = editingName and noteBox or addButton
+            nav.Link(noteBox, "DOWN", canLook and lookButton or addButton)
             for _, button in ipairs(picker.buttons) do
                 nav.Link(button, "UP", nameBox)
                 nav.Link(button, "DOWN", below)
@@ -232,8 +250,8 @@ local function Create()
             nav.Link(lookButton, "DOWN", addButton)
             nav.Link(addButton, "RIGHT", cancel)
             nav.Link(cancel, "LEFT", addButton)
-            nav.Link(addButton, "UP", canLook and lookButton or nil)
-            nav.Link(cancel, "UP", canLook and lookButton or nil)
+            nav.Link(addButton, "UP", aboveSave)
+            nav.Link(cancel, "UP", aboveSave)
         end,
     })
 end
@@ -254,7 +272,11 @@ local function Open(name, editing, callback, from)
     seen = EditingSeen()
     canLook = editing and not seen
     lookButton:SetShown(canLook)
-    popup:SetHeight(HEIGHT + (canLook and LOOK_ROW or 0))
+    noteBox:SetShown(editing)
+    local info = editing and M.GetContact(name)
+    noteBox:SetText(info and info.note or "")
+    noteBox:SetCursorPosition(0)
+    popup:SetHeight(HEIGHT + (editing and NOTE_ROW or 0) + (canLook and LOOK_ROW or 0))
     title:SetText(editing and "Edit pen pal" or "Add a pen pal")
     addButton:SetText(editing and (SAVE or "Save") or (ADD or "Add"))
     nameBox:SetText(name or "")

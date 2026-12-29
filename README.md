@@ -27,7 +27,7 @@ then shows as `@project-version@` because only release zips have it filled in.
 - `/penpals` (or Esc → Options → AddOns → Penpals) opens your list of pen pals. **Add pen pal** at the
   bottom opens the same dialog, with the player you have targeted filled in. Click a name to edit it,
   or right-click it for **Edit** and **Remove**.
-- Right-click a pen pal for **Set note** to jot down who they are ("enchanter", "owes me 5g"), up to
+- Click a pen pal and fill in **Note** to jot down who they are ("enchanter", "owes me 5g"), up to
   48 letters like a friend note. The note shows at the bottom of their tooltip in the Penpals window or the
   **To:** list. Clear the text to remove it.
 - The class is optional. Penpals looks the name up in your target, group, guild and friends lists
@@ -40,7 +40,7 @@ then shows as `@project-version@` because only release zips have it filled in.
   the name turns gray with a warning icon so you can fix the spelling. Click a pen pal who
   hasn't been seen and use **Look online** to check for them with /who.
 - With the game's controller UI on, the d-pad moves through the Penpals window, its menus and the
-  add popup. A on a pen pal opens the menu with **Edit**, **Set note** and **Remove**, B closes, and
+  add popup. A on a pen pal opens the menu with **Edit** and **Remove**, B closes, and
   the triggers move between Penpals and the mailbox. The game doesn't allow this in combat, and
   Penpals only takes the controller back after a fight if it had it before.
 - Pen pals belong to the ruleset you added them on, and only show on characters of that ruleset.

@@ -81,7 +81,6 @@ local function ShowRowMenu(row)
     M.OpenMenu(row, function(_, root)
         root:CreateTitle(M.FormatName(name, class, state))
         root:CreateButton("Edit", function() EditContact(name) end)
-        root:CreateButton("Set note", function() M.ShowNotePopup(name) end)
         root:CreateButton("Remove", function() RemoveWithNotice(name) end)
     end)
 end

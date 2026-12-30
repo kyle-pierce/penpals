@@ -612,6 +612,8 @@ events:SetScript("OnEvent", function(_, event, ...)
         TrackMail()
     elseif event == "PLAYER_LOGIN" then
         AddCurrentCharacter()
+        -- Before a mailbox opens, so the controller's cursor finds the arrow with the rest of the window.
+        if ns.SetupMailButton then ns.SetupMailButton() end
         M.CheckSightings(nil, true)
     elseif not M.db then
         return

@@ -14,6 +14,7 @@ local windows = {} -- in the order they were added
 local byFrame = {}
 local inCombat = false
 local pendingTarget -- { frame, button } for SetControllerTarget
+local pendingLinks = {} -- { from, direction, to } for LinkControllerButtons
 
 function M.ControllerUI()
     return InputUtil ~= nil and InputUtil.IsGamepadUIEnabled ~= nil and InputUtil.IsGamepadUIEnabled() == true
@@ -84,6 +85,8 @@ local function Update()
         end
         return
     end
+    for _, link in ipairs(pendingLinks) do nav.Link(unpack(link)) end
+    pendingLinks = {}
     for _, window in ipairs(windows) do
         if window.lostFocus and window.frame:IsShown() then window.frame:Hide() end
         window.lostFocus = false
@@ -220,5 +223,12 @@ end
 -- since the focus has to be back in that window first or the game returns to the button it was on.
 function M.SetControllerTarget(frame, button)
     pendingTarget = { frame = frame, button = button }
+    driver:Show()
+end
+
+-- Makes the d-pad go from one of the game's buttons to one of ours. It waits until the controller UI is
+-- on and there's no fight, and then stays that way.
+function M.LinkControllerButtons(from, direction, to)
+    pendingLinks[#pendingLinks + 1] = { from, direction, to }
     driver:Show()
 end

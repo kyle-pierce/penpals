@@ -4,7 +4,7 @@ local M = ns.M
 -- Lets a controller move around Penpals' own windows. The game keeps a list of open windows for its
 -- controller UI: the d-pad moves in the focused one, A clicks, B closes, and the triggers go to the
 -- window beside it. Joining that list is also what makes Penpals work with controller addons built on
--- the game's controller UI, like Controller Forever. ConsolePort has its own cursor and its own list.
+-- the game's controller UI, like Controller Forever.
 --
 -- Only call the game's functions used here. They're the ones it guards so an addon can call them
 -- without blocking its controller code, and it refuses even those in combat, so windows leave the list
@@ -198,8 +198,6 @@ function M.AddControllerWindow(frame, opts)
         if manager and not Refused() then Leave(manager, window) end
         driver:Show()
     end)
-    -- ConsolePort only looks for new windows as the game loads, and Penpals makes its own later.
-    if ConsolePort and ConsolePort.AddInterfaceCursorFrame then ConsolePort:AddInterfaceCursorFrame(frame) end
 end
 
 -- Moves the controller to a window that was already open.

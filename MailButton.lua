@@ -9,7 +9,13 @@ local function FillRecipient(fullName)
     local box = SendMailNameEditBox
     box:SetText(fullName)
     box:SetCursorPosition(0)
-    if SendMailSubjectEditBox then SendMailSubjectEditBox:SetFocus() end
+    if not SendMailSubjectEditBox then return end
+    if M.ControllerUI() then
+        -- Typing takes a keyboard, so only point at the subject instead of starting to type in it.
+        M.SetControllerTarget(MailFrame, SendMailSubjectEditBox)
+    else
+        SendMailSubjectEditBox:SetFocus()
+    end
 end
 
 local function BuildMenu(_, root)
@@ -45,15 +51,21 @@ end
 function ns.SetupMailButton()
     if button or not SendMailNameEditBox then return end
 
-    button = CreateFrame("Button", "PenpalsRecipientButton", SendMailNameEditBox)
+    -- The game reacts to a frame created inside an open window by searching that window for buttons
+    -- again. Starting out on UIParent keeps Penpals out of that.
+    button = CreateFrame("Button", "PenpalsRecipientButton", UIParent)
+    button:SetParent(SendMailNameEditBox)
     button:SetSize(24, 24)
     button:SetPoint("LEFT", SendMailNameEditBox, "RIGHT", 2, 0)
     button:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
     button:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Down")
     button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
 
+    -- The game would go from To: to Subject on right, since the middle of that box is closer.
+    M.LinkControllerButtons(SendMailNameEditBox, "RIGHT", button)
+
     button:SetScript("OnClick", function(self)
-        MenuUtil.CreateContextMenu(self, BuildMenu)
+        M.OpenMenu(self, BuildMenu)
     end)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")

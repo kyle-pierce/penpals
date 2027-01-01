@@ -16,7 +16,7 @@ Penpals keeps the people you mail most in one place, whether that's your own cha
 ## How to use
 
 - At a mailbox, open the Penpals list next to the **To:** box and pick a pen pal.
-- Type `/penpals` to add, edit or remove pen pals. Right-click one to set a note.
+- Type `/penpals` to add, edit or remove pen pals. Click one to edit it or add a note.
 
 ## Feedback
 

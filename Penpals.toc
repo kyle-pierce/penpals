@@ -9,6 +9,8 @@
 Core.lua
 Ruleset.lua
 ClassPicker.lua
+Controller.lua
+Menu.lua
 AddPopup.lua
 MailButton.lua
 MailAutocomplete.lua
